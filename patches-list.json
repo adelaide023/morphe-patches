@@ -1,558 +1,702 @@
 {
- "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
- "version": "1.0.0",
- "patches": [
-  {
-   "name": "Add boosters",
-   "description": "Adds 1,000 of each booster every time the game starts. A booster is usable from its usual level, or from the first level with Unlock booster slots.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+  "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
+  "version": "1.0.0",
+  "patches": [
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Add extra moves",
-   "description": "Starts every level with 10 to 20 random extra moves.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Add boosters",
+      "description": "Adds 1,000 of each booster every time the game starts. A booster is usable from its usual level, or from the first level with Unlock booster slots.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Disable events",
-   "description": "Turns off limited-time events such as races, quests and leagues.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Add extra moves",
+      "description": "Starts every level with 10 to 20 random extra moves.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Disable notifications",
-   "description": "Stops game reminders and the notification permission prompt.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Disable events",
+      "description": "Turns off limited-time events such as races, quests and leagues.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Disable tracking",
-   "description": "Stops AppsFlyer, Braze, Firebase Analytics and Google measurement from collecting data, and removes the advertising ID and install referrer permissions. Braze push and in-app messages stop too.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Disable notifications",
+      "description": "Stops game reminders and the notification permission prompt.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Hide ads",
-   "description": "Stops ad networks from starting and blocks rewarded and interstitial ads.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Disable tracking",
+      "description": "Stops AppsFlyer, Braze, Firebase Analytics and Google measurement from collecting data, and removes the advertising ID and install referrer permissions. Braze push and in-app messages stop too.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Parked app for Android Auto",
-   "description": "Lists the game on the Android Auto car screen while parked. Requires Android 15 or newer. Android Auto needs Unknown sources turned on in its developer settings.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Hide ads",
+      "description": "Stops ad networks from starting and blocks rewarded and interstitial ads.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Remove ad offers",
-   "description": "Removes offers to watch an ad for extra moves, lives or boosters.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Parked app for Android Auto",
+      "description": "Lists the game on the Android Auto car screen while parked. Requires Android 15 or newer. Android Auto needs Unknown sources turned on in its developer settings.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Remove offer pop-ups",
-   "description": "Removes pop-ups selling bundles, passes and limited-time offers.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Remove ad offers",
+      "description": "Removes offers to watch an ad for extra moves, lives or boosters.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Remove rating prompts",
-   "description": "Removes prompts asking to rate the game after a level.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Remove offer pop-ups",
+      "description": "Removes pop-ups selling bundles, passes and limited-time offers.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Unlimited lives",
-   "description": "Adds 24 hours of unlimited lives every time the game starts.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Remove rating prompts",
+      "description": "Removes prompts asking to rate the game after a level.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
-    }
-   ],
-   "options": []
-  },
-  {
-   "name": "Unlock booster slots",
-   "description": "Unlocks all booster slots from the first level.",
-   "default": true,
-   "category": null,
-   "compatiblePackages": [
+      "name": "Unlimited lives",
+      "description": "Adds 24 hours of unlimited lives every time the game starts.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
-     "packageName": "com.king.candycrushsaga",
-     "name": "Candy Crush Saga",
-     "description": null,
-     "apkFileType": "APKS_REQUIRED",
-     "appIconColor": "#098AD3",
-     "signatures": [
-      "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
-     ],
-     "formFactor": "MOBILE",
-     "targets": [
-      {
-       "version": "1.340.0.1",
-       "versionCodes": {
-        "ARM64_V8A": 13400010,
-        "ARMEABI_V7A": 13400010,
-        "X86_64": 13400010,
-        "X86": 13400010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      },
-      {
-       "version": "1.341.2.1",
-       "versionCodes": {
-        "ARM64_V8A": 13412010,
-        "ARMEABI_V7A": 13412010,
-        "X86_64": 13412010,
-        "X86": 13412010
-       },
-       "isExperimental": false,
-       "minSdk": 24,
-       "description": null
-      }
-     ]
+      "name": "Unlock booster slots",
+      "description": "Unlocks all booster slots from the first level.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.king.candycrushsaga",
+          "name": "Candy Crush Saga",
+          "description": null,
+          "apkFileType": "APKS_REQUIRED",
+          "appIconColor": "#098AD3",
+          "signatures": [
+            "ac7f3b3537e8e6797be7270fa4f9f6a2414e660f51a86efd47c75f00603bc328"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.340.0.1",
+              "versionCodes": {
+                "ARM64_V8A": 13400010,
+                "ARMEABI_V7A": 13400010,
+                "X86_64": 13400010,
+                "X86": 13400010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.341.2.1",
+              "versionCodes": {
+                "ARM64_V8A": 13412010,
+                "ARMEABI_V7A": 13412010,
+                "X86_64": 13412010,
+                "X86": 13412010
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            },
+            {
+              "version": "1.342.2.4",
+              "versionCodes": {
+                "ARM64_V8A": 13422040,
+                "ARMEABI_V7A": 13422040,
+                "X86_64": 13422040,
+                "X86": 13422040
+              },
+              "isExperimental": false,
+              "minSdk": 24,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
     }
-   ],
-   "options": []
-  }
- ]
+  ]
 }
