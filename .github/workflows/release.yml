@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  workflow_call:
+    inputs:
+      checksum:
+        required: true
+        type: string
+
+jobs:
+  release:
+    name: Release
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      packages: write
+      id-token: write
+      attestations: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up scripts
+        uses: ./.github/actions/setup
+
+      - uses: ./.github/actions/download-bundle
+        with:
+          checksum: ${{ inputs.checksum }}
+
+      - name: Install dependencies
+        run: npm ci --fetch-retries=3 --fetch-retry-mintimeout=2000 --fetch-retry-maxtimeout=15000
+
+      - name: Release
+        run: ./node_modules/.bin/semantic-release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
+
+      - name: Attest
+        if: "!cancelled() && steps.release.outputs.new_release_tagged == 'true'"
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: 'Morphe Patches ${{ steps.release.outputs.new_release_git_tag }}'
+          subject-path: patches/build/libs/patches-*.mpp
+
+      - name: Reconcile issues fixed in this release
+        if: "!cancelled() && steps.release.outputs.new_release_tagged == 'true'"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.new_release_git_tag }}
+          LAST: ${{ steps.release.outputs.last_release_git_tag }}
+        run: python3 .github/scripts/release_issues.py "$REPO" "$LAST" "$TAG" --apply
+

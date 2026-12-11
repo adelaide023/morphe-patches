@@ -1,0 +1,100 @@
+{
+  "branches": [
+    "main",
+    {
+      "name": "dev",
+      "prerelease": true
+    }
+  ],
+  "plugins": [
+    "./.github/scripts/release.mjs",
+    [
+        "@semantic-release/commit-analyzer", {
+        "preset": "conventionalcommits",
+        "releaseRules": [
+            { "breaking": true, "release": "major" },
+            { "type": "fix", "release": "patch" },
+            { "type": "feat", "release": "minor" },
+            { "type": "bump", "release": "patch" },
+            { "type": "perf", "release": "patch" },
+            { "type": "build", "scope": "Needs bump", "release": "patch" }
+        ]
+        }
+    ],
+    [
+        "@semantic-release/release-notes-generator", {
+        "preset": "conventionalcommits",
+        "presetConfig": {
+            "types": [
+                { "type": "fix", "section": "Bug Fixes", "hidden": false },
+                { "type": "feat", "section": "New Features", "hidden": false },
+                { "type": "bump", "section": "Updated App Support", "hidden": false },
+                { "type": "perf", "section": "Improvements",  "hidden": false },
+                { "type": "build", "hidden": true }
+            ]
+        }
+        }
+    ],
+    [
+      "@MorpheApp/changelog", {
+        "releaseJson": {
+          "path": "patches-bundle.json",
+          "downloadUrlTemplate": "https://github.com/${owner}/${repo}/releases/download/v${version}/patches-${version}.mpp",
+          "signatureUrlTemplate": "",
+          "publicKeyPath": "morphe-signing.pub"
+        }
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "verifyReleaseCmd": "test -f patches/build/libs/patches-${nextRelease.version}.mpp && jq -e --arg version \"${nextRelease.version}\" '.version == $version' patches-list.json",
+        "prepareCmd": "bash .github/scripts/prepare_release.sh ${nextRelease.version}"
+      }
+    ],
+    [
+      "@semantic-release/git",
+      {
+        "assets": [
+          "CHANGELOG.md",
+          "gradle.properties",
+          "patches-list.json",
+          "README.md",
+          "PATCHES.md",
+          ".github/readme/*.svg",
+          ".github/ISSUE_TEMPLATE/bug_report.yml",
+          ".github/ISSUE_TEMPLATE/not_working.yml",
+          ".github/ISSUE_TEMPLATE/app_update.yml"
+        ],
+        "message": "chore: Release v${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
+      }
+    ],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          {
+            "path": "patches/build/libs/patches-!(*sources*|*javadoc*).mpp?(.asc)"
+          }
+        ],
+        "successCommentCondition": false,
+        "releasedLabels": false
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "successCmd": "git add patches-bundle.json && git commit -m \"chore: Publish v${nextRelease.version} in patches-bundle.json [skip ci]\" && git push origin HEAD:${branch.name}"
+      }
+    ],
+    [
+      "@cleyrop-org/semantic-release-backmerge",
+      {
+        "backmergeBranches": [{ "from": "main", "to": "dev" }],
+        "backmergeStrategy": "merge",
+        "fastForwardMode": "ff",
+        "clearWorkspace": true
+      }
+    ]
+  ]
+}

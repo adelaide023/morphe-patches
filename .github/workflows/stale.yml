@@ -1,0 +1,166 @@
+name: Close stale issues and lock closed ones
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+    - cron: "0 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Print what would be marked, closed or locked without doing it
+        type: boolean
+        default: true
+
+permissions:
+  issues: write
+  discussions: write
+
+jobs:
+  requests:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/triage/discussion.sh
+            .github/actions/triage/replies.py
+            .github/actions/triage/discussion_timeouts.py
+            .github/actions/triage/unanswered_pings.py
+            .github/actions/triage/fields.py
+            .github/scripts/issue_comment.py
+            .github/scripts/versions.py
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          DRY_RUN: ${{ inputs.dry-run || false }}
+        shell: bash
+        run: |
+          discussion=.github/actions/triage/discussion.sh
+          python3 .github/actions/triage/replies.py request-stale > "$RUNNER_TEMP/comment.md"
+          bash -eo pipefail "$discussion" list app-requests > "$RUNNER_TEMP/requests.json"
+          python3 .github/actions/triage/discussion_timeouts.py "$RUNNER_TEMP/requests.json" "$OWNER" |
+          while read -r row; do
+            n=$(jq -r .number <<< "$row")
+            reason=$(jq -r .reason <<< "$row")
+            if [ "$DRY_RUN" = true ]; then echo "would close #$n ($reason)"; continue; fi
+            if [ "$reason" = needs-info ]; then
+              bash -eo pipefail "$discussion" comment "$n" "$RUNNER_TEMP/comment.md" >/dev/null
+            fi
+            bash -eo pipefail "$discussion" close "$n" OUTDATED
+            bash -eo pipefail "$discussion" lock "$n"
+            mapfile -t labels < <(jq -r --argjson n "$n" '.[] | select(.number == $n) | .labels[].name | select(. == "needs info" or . == "stale")' "$RUNNER_TEMP/requests.json")
+            [ "${#labels[@]}" -eq 0 ] || bash -eo pipefail "$discussion" remove-labels "$n" "${labels[@]}"
+            echo "closed #$n"
+          done
+          python3 .github/actions/triage/unanswered_pings.py "$RUNNER_TEMP/requests.json" "$OWNER" |
+          while read -r row; do
+            n=$(jq -r .number <<< "$row")
+            ping=$(jq -r .url <<< "$row")
+            if [ "$DRY_RUN" = true ]; then echo "would answer $ping"; continue; fi
+            jq -r .body <<< "$row" > "$RUNNER_TEMP/ping.md"
+            bash -eo pipefail "$discussion" reply "$n" "$(jq -r .replyTo <<< "$row")" "$RUNNER_TEMP/ping.md" >/dev/null
+            echo "answered $ping"
+          done
+
+  needs-info:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/triage/replies.py
+            .github/actions/triage/issue_timeouts.py
+            .github/actions/triage/discussion_timeouts.py
+            .github/scripts/versions.py
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry-run || false }}
+        shell: bash
+        run: |
+          python3 .github/actions/triage/replies.py issue-needs-info-closed > "$RUNNER_TEMP/comment.md"
+          gh api graphql --paginate -f owner="${REPO%/*}" -f name="${REPO#*/}" -f query='query NeedsInfoIssues($owner: String!, $name: String!, $endCursor: String) {
+            repository(owner: $owner, name: $name) {
+              issues(first: 100, after: $endCursor, states: OPEN, labels: ["needs info"]) {
+                pageInfo { hasNextPage endCursor }
+                nodes {
+                  number author { login }
+                  labels(first: 100) { totalCount nodes { name } }
+                  timelineItems(last: 50, itemTypes: [LABELED_EVENT]) { nodes { ... on LabeledEvent { createdAt label { name } } } }
+                  comments(last: 100) { totalCount nodes { author { login } createdAt } }
+                }
+              }
+            }
+          }' | jq -s '[.[].data.repository.issues.nodes[]
+            | select(.labels.totalCount == (.labels.nodes | length) and .comments.totalCount == (.comments.nodes | length))
+            | {
+              number, author: (.author.login // ""),
+              labels: [.labels.nodes[] | {name}],
+              labelEvents: [.timelineItems.nodes[] | {label: .label.name, createdAt}],
+              comments: [.comments.nodes[] | {author: (.author.login // ""), createdAt}]
+            }]' > "$RUNNER_TEMP/issues.json"
+          python3 .github/actions/triage/issue_timeouts.py "$RUNNER_TEMP/issues.json" |
+          while read -r n; do
+            if [ "$DRY_RUN" = true ]; then echo "would close #$n"; continue; fi
+            gh issue comment "$n" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md" >/dev/null
+            gh issue close "$n" --repo "$REPO" --reason "not planned" >/dev/null
+            echo "closed #$n"
+          done
+
+  stale:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 6 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/triage/replies.py
+            .github/scripts/versions.py
+          sparse-checkout-cone-mode: false
+      - id: replies
+        shell: bash
+        run: |
+          for reply in issue-stale issue-stale-closed; do
+            printf '%s<<EOF\n%s\nEOF\n' "$reply" "$(python3 .github/actions/triage/replies.py "$reply")"
+          done >> "$GITHUB_OUTPUT"
+      - uses: actions/stale@v11
+        with:
+          debug-only: ${{ inputs.dry-run || false }}
+          days-before-issue-stale: 30
+          days-before-issue-close: 7
+          stale-issue-label: "stale"
+          stale-issue-message: ${{ steps.replies.outputs.issue-stale }}
+          close-issue-message: ${{ steps.replies.outputs.issue-stale-closed }}
+          days-before-pr-stale: -1
+          days-before-pr-close: -1
+          exempt-all-assignees: true
+          exempt-all-milestones: true
+          exempt-issue-labels: "needs info,app-update,in pre-release,in progress,bot-wrong,no-stale,P0,P1,confirmed"
+          operations-per-run: 30
+
+  lock:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 6 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry-run || false }}
+        shell: bash
+        run: |
+          cutoff=$(date -u -d '7 days ago' +%F)
+          gh issue list --repo "$REPO" --state closed --limit 50 --json number \
+            --search "is:unlocked -label:no-stale updated:<$cutoff" --jq '.[].number' |
+          while read -r n; do
+            if [ "$DRY_RUN" = true ]; then echo "would lock #$n"; continue; fi
+            gh issue lock "$n" --repo "$REPO" --reason resolved || { echo "::warning::Could not lock #$n"; continue; }
+            echo "locked #$n"
+          done
