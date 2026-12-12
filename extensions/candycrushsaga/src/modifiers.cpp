@@ -133,6 +133,13 @@ struct GameProfile {
     uintptr_t displayMoves;
     uintptr_t adjustDisplay;
     uintptr_t finishDisplay;
+    // Unlock All Levels (Saga only; 0 for Soda): CProgress vtable slot 4
+    // is the level-unlock check (bool, takes a level GUID, returns
+    // whether the level's ordinal is within the unlocked range).
+    // levelUnlockSlot is the vtable slot address; levelUnlockFunction is
+    // the function expected there (replaced by `unlocked`, always true).
+    uintptr_t levelUnlockSlot;
+    uintptr_t levelUnlockFunction;
 };
 
 #if CANDY_CRUSH_SODA
@@ -148,6 +155,7 @@ constexpr std::array<GameProfile, 2> GAME_PROFILES = {{
         OLD_UNLOCK_GETTERS.size(),
         0, 0, 0, 0,
         0x32a8d28, 0x7889b0, 0x1a95334, 0x27c04a0, 0x4dcde74, 0x4dcdeb4,
+        0, 0,
     },
     {
         86468992,
@@ -160,6 +168,7 @@ constexpr std::array<GameProfile, 2> GAME_PROFILES = {{
         NEW_UNLOCK_GETTERS.size(),
         0, 0, 0, 0,
         0x3407e9c, 0x7af8b0, 0x1b40664, 0x289f104, 0x4f5eb04, 0x4f5eb44,
+        0, 0,
     },
 }};
 #else
@@ -175,6 +184,7 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         OLD_UNLOCK_GETTERS.size(),
         0x4e26a00, 0x31bb6e0, 0x31bb758, 0x324a5ec,
         0, 0, 0, 0, 0, 0,
+        0x4e3aa38, 0x330a930,
     },
     {
         85487344,
@@ -187,6 +197,7 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         NEW_UNLOCK_GETTERS.size(),
         0x4f82898, 0x3243b5c, 0x3243bd4, 0x32d1c04,
         0, 0, 0, 0, 0, 0,
+        0x4f96a40, 0x339712c,
     },
     {
         95110496,
@@ -199,6 +210,7 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         V13422_UNLOCK_GETTERS.size(),
         0x589d250, 0x3a821d0, 0x3a82248, 0x3b62408,
         0, 0, 0, 0, 0, 0,
+        0x58b5a90, 0x3c1f504,
     },
 }};
 #endif
@@ -481,6 +493,23 @@ jint activate(jint features) {
                 != base + profile->moveLimitSetter) return -1;
         changes[changeCount++] = {base + profile->moveLimitSlot, base + profile->moveLimitGetter,
                 reinterpret_cast<uintptr_t>(&moveLimit)};
+        // Unlock All Levels (local only): CProgress vtable slot 4 is the
+        // level-unlock check (bool, takes a level GUID, returns whether
+        // the level's ordinal is within the unlocked range). Replacing
+        // it with `unlocked` (always true) makes every level report
+        // unlocked, so the map shows all levels unlocked. Located per
+        // version by the GUID-validation fingerprint from the an1 1.325
+        // unlock function (see preserve/LEVEL-UNLOCK-AN1.md): the
+        // [guid]==0 / [guid]==2 && [guid+4]==0x312d / sign-of-[guid+0x14]
+        // checks plus the ordinal comparison. CProgress slot 4 is the
+        // single clear match per version (1.340 0x330a930, 1.341
+        // 0x339712c, 1.342 0x3c1f504); the unlock strings themselves have
+        // 0 code refs in 1.340+ (data-broker keys, telemetry removed).
+        // Local-only: no King server sync; the official online account's
+        // progress is unaffected.
+        changes[changeCount++] = {base + profile->levelUnlockSlot,
+                base + profile->levelUnlockFunction,
+                reinterpret_cast<uintptr_t>(&unlocked)};
 #endif
     }
     const long pageSize = sysconf(_SC_PAGESIZE);
@@ -516,6 +545,9 @@ jint activate(jint features) {
     }
     if ((features & ADD_MOVES) != 0) {
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves enabled, amount=%d", EXTRA_MOVES);
+#if !CANDY_CRUSH_SODA
+        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Levels unlocked locally");
+#endif
     }
     return 1;
 }
