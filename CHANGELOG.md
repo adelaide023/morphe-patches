@@ -1,3 +1,9 @@
+## [1.4.1](https://github.com/adelaide023/morphe-patches/compare/v1.4.0...v1.4.1) (2026-12-12)
+
+### Bug Fixes
+
+* add diagnostic logging for level unlock and parallel boosters ([74c67b7](https://github.com/adelaide023/morphe-patches/commit/74c67b711cc0d929be854c47d4831b6d06fe7a11))
+
 ## [1.4.0](https://github.com/adelaide023/morphe-patches/compare/v1.3.3...v1.4.0) (2026-12-12)
 
 ### New Features

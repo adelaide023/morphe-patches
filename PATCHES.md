@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` for **v1.4.0** (`main`)&nbsp;&nbsp;&middot;&nbsp;&nbsp;**12 patches** across **1 apps**&nbsp;&nbsp;&middot;&nbsp;&nbsp;back to [README](README.md)
+> Generated from `patches-list.json` for **v1.4.1** (`main`)&nbsp;&nbsp;&middot;&nbsp;&nbsp;**12 patches** across **1 apps**&nbsp;&nbsp;&middot;&nbsp;&nbsp;back to [README](README.md)
 
 ---
 
@@ -16,7 +16,7 @@
 | Patch | Details |
 |---|---|
 | <a id="candy-crush-saga-add-boosters"></a>[**Add boosters**](patches/src/main/kotlin/app/morphe/patches/candycrushsaga/misc/boosters/AddBoostersPatch.kt) | Adds 1,000 of each booster every time the game starts. A booster is usable from its usual level, or from the first level with Unlock booster slots. |
-| <a id="candy-crush-saga-add-extra-moves"></a>[**Add extra moves**](patches/src/main/kotlin/app/morphe/patches/candycrushsaga/misc/moves/AddExtraMovesPatch.kt) | Starts every level with 105 extra moves, added with a +105 popup. Unlocks all levels locally (no server sync). |
+| <a id="candy-crush-saga-add-extra-moves"></a>[**Add extra moves**](patches/src/main/kotlin/app/morphe/patches/candycrushsaga/misc/moves/AddExtraMovesPatch.kt) | DIAGNOSTIC — log-only test build, no behaviour change. 105 extra moves with a +105 popup; unlocks all levels locally. Logs every unlock + booster check to a file on the phone (hxCandyCrush.log) — play, tap a far-ahead level, launch boosters, then send the log file. |
 | <a id="candy-crush-saga-disable-events"></a>[**Disable events**](patches/src/main/kotlin/app/morphe/patches/candycrushsaga/misc/events/DisableEventsPatch.kt) | Turns off limited-time events such as races, quests and leagues. |
 | <a id="candy-crush-saga-disable-notifications"></a>[**Disable notifications**](patches/src/main/kotlin/app/morphe/patches/candycrushsaga/misc/notifications/DisableNotificationsPatch.kt) | Stops game reminders and the notification permission prompt. |
 | <a id="candy-crush-saga-disable-tracking"></a>[**Disable tracking**](patches/src/main/kotlin/app/morphe/patches/candycrushsaga/misc/tracking/DisableTrackingPatch.kt) | Stops AppsFlyer, Braze, Firebase Analytics and Google measurement from collecting data, and removes the advertising ID and install referrer permissions. Braze push and in-app messages stop too. |
