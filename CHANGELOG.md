@@ -1,3 +1,12 @@
+## [1.3.0](https://github.com/adelaide023/morphe-patches/compare/v1.2.0...v1.3.0) (2026-12-12)
+
+### New Features
+
+* grant +105 moves through the game's own popup flow ([68665aa](https://github.com/adelaide023/morphe-patches/commit/68665aa8beb1e2e067665b8db74b1d6248adbe26))
+* grant +105 moves through the game's own popup flow ([589b54e](https://github.com/adelaide023/morphe-patches/commit/589b54eaa7d4522a15fc396c19d6339404109e1b))
+* grant +105 moves through the game's own popup flow ([9ccb447](https://github.com/adelaide023/morphe-patches/commit/9ccb44742bf0dc67388db488f74dd0293eca0eb5))
+* grant +105 moves through the game's own popup flow ([2018cc5](https://github.com/adelaide023/morphe-patches/commit/2018cc5fe148d519a1b371e1b78d6d1eb53f5c32))
+
 ## [1.2.0](https://github.com/adelaide023/morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-12)
 
 ### New Features

@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "patches": [
     {
       "name": "Add boosters",
@@ -62,7 +62,7 @@
     },
     {
       "name": "Add extra moves",
-      "description": "Starts every level with 105 extra moves, shown as a +105 popup.",
+      "description": "Starts every level with 105 extra moves, added with a +105 popup.",
       "default": true,
       "category": null,
       "compatiblePackages": [
