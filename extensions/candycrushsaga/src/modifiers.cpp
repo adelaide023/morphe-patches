@@ -32,8 +32,12 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
+#include <cstdarg>
 #include <cstring>
+#include <ctime>
 #include <memory>
+#include <mutex>
 #include <limits>
 #include <thread>
 
@@ -140,6 +144,37 @@ struct GameProfile {
     // the function expected there (replaced by `unlocked`, always true).
     uintptr_t levelUnlockSlot;
     uintptr_t levelUnlockFunction;
+    // Diagnostic hooks (Saga only; 0 for Soda): LOG-ONLY observer
+    // wrappers. Each calls the original, logs the result, and returns
+    // the original's return value UNCHANGED (except the unlock slot,
+    // which keeps the v1.4.0 forced-true behaviour and logs the original
+    // return alongside it). Installed in the ADD_MOVES branch alongside
+    // the v1.4.0 hooks; a slot mismatch SKIPS that hook with a warning
+    // and never fails activate(). Addresses measured per version (see
+    // preserve/LEVEL-UNLOCK.md, preserve/BOOSTER-PARALLEL.md):
+    //   diagLevelIntSlot/Fn    CLevelProgression vtable slot 3
+    //                          (per-level int; calls GetLevelState)
+    //   diagLevelStateSlot/Fn  CLevelProgression vtable slot 5
+    //                          (GetLevelState; 0x38-byte state + has_value)
+    //   diagBoosterClickSlot/Fn  CInGameBoosterMenu listener vtable slot 2
+    //                          (the booster click handler)
+    //   diagBoosterCanUseSlot/Fn CBoosterSystem vtable slot 3 (can-use)
+    //   diagBoosterGuardSlot/Fn  CInGameInteractionGuard vtable slot 3
+    //                          (the busy-guard check)
+    //   diagBoosterActivateSlot/Fn CInGameBoosterManager vtable slot 37
+    //                          (activation; sets [manager+0x120])
+    uintptr_t diagLevelIntSlot;
+    uintptr_t diagLevelIntFn;
+    uintptr_t diagLevelStateSlot;
+    uintptr_t diagLevelStateFn;
+    uintptr_t diagBoosterClickSlot;
+    uintptr_t diagBoosterClickFn;
+    uintptr_t diagBoosterCanUseSlot;
+    uintptr_t diagBoosterCanUseFn;
+    uintptr_t diagBoosterGuardSlot;
+    uintptr_t diagBoosterGuardFn;
+    uintptr_t diagBoosterActivateSlot;
+    uintptr_t diagBoosterActivateFn;
 };
 
 #if CANDY_CRUSH_SODA
@@ -156,6 +191,7 @@ constexpr std::array<GameProfile, 2> GAME_PROFILES = {{
         0, 0, 0, 0,
         0x32a8d28, 0x7889b0, 0x1a95334, 0x27c04a0, 0x4dcde74, 0x4dcdeb4,
         0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     },
     {
         86468992,
@@ -169,6 +205,7 @@ constexpr std::array<GameProfile, 2> GAME_PROFILES = {{
         0, 0, 0, 0,
         0x3407e9c, 0x7af8b0, 0x1b40664, 0x289f104, 0x4f5eb04, 0x4f5eb44,
         0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     },
 }};
 #else
@@ -185,6 +222,9 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         0x4e26a00, 0x31bb6e0, 0x31bb758, 0x324a5ec,
         0, 0, 0, 0, 0, 0,
         0x4e3aa38, 0x330a930,
+        0x4e3a448, 0x3302a14, 0x4e3a458, 0x330374c,
+        0x4e7eee8, 0x36d672c, 0x4e83b50, 0x3726bc4,
+        0x4c96ee8, 0x1da1914, 0x4e31db0, 0x328671c,
     },
     {
         85487344,
@@ -198,6 +238,9 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         0x4f82898, 0x3243b5c, 0x3243bd4, 0x32d1c04,
         0, 0, 0, 0, 0, 0,
         0x4f96a40, 0x339712c,
+        0x4f96450, 0x338f210, 0x4f96460, 0x338ff48,
+        0x4fdb150, 0x37657d0, 0x4fdfba0, 0x37b6558,
+        0x4df3080, 0x1e40390, 0x4f8dd98, 0x3312eec,
     },
     {
         95110496,
@@ -211,6 +254,9 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         0x589d250, 0x3a821d0, 0x3a82248, 0x3b62408,
         0, 0, 0, 0, 0, 0,
         0x58b5a90, 0x3c1f504,
+        0x58b54a8, 0x3c17fc0, 0x58b54b8, 0x3c18cf8,
+        0x58fa228, 0x3feed04, 0x58fec78, 0x403faec,
+        0x56db430, 0x21419d8, 0x58acc20, 0x3b9b0a0,
     },
 }};
 #endif
@@ -220,6 +266,243 @@ std::atomic<const GameProfile *> activeProfile{nullptr};
 bool unlocked(const void *, const void *) {
     return true;
 }
+
+#if !CANDY_CRUSH_SODA
+// ---------------------------------------------------------------------------
+// DIAGNOSTIC build (v1.4.1): LOG-ONLY hooks for the two blocked features
+// (Unlock All Levels + parallel boosters). NO behaviour change: every
+// wrapper calls the original, logs the result, and returns the original's
+// return value UNCHANGED — except diagUnlock, which preserves the v1.4.0
+// forced-true behaviour and logs the original return alongside it. The
+// log goes to logcat (tag hxCandyCrush) AND to a file on the phone (the
+// primary delivery channel — the user sends it with a file manager, no
+// ADB/logcat needed):
+//   /sdcard/Android/data/com.king.candycrushsaga/files/hxCandyCrush.log
+// The file is opened in APPEND mode and FLUSHED after every write, so it
+// is complete even if the game is killed or crashes. If the file cannot
+// be opened, logging falls back to logcat only (and says so once).
+// A line cap (50000) bounds the file size; the cap is logged once.
+// ---------------------------------------------------------------------------
+constexpr char DIAG_LOG_PATH[] = "/sdcard/Android/data/com.king.candycrushsaga/files/hxCandyCrush.log";
+constexpr int DIAG_LOG_MAX_LINES = 50000;
+std::mutex g_diagMutex;
+std::atomic<FILE *> g_diagFile{nullptr};
+std::atomic<bool> g_diagFileFailed{false};
+std::atomic<int> g_diagLineCount{0};
+std::atomic<uint64_t> g_diagStartMs{0};
+
+uint64_t diagNowMs() {
+    timespec ts = {};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return static_cast<uint64_t>(ts.tv_sec) * 1000 + static_cast<uint64_t>(ts.tv_nsec) / 1000000;
+}
+
+void diagLog(const char *format, ...) {
+    char message[512];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(message, sizeof(message), format, args);
+    va_end(args);
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "DIAG %s", message);
+    if (g_diagFileFailed.load()) return;
+    const int lineCount = g_diagLineCount.fetch_add(1);
+    if (lineCount >= DIAG_LOG_MAX_LINES) {
+        if (lineCount == DIAG_LOG_MAX_LINES) {
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                    "DIAG log file line cap reached (%d); file logging stopped", DIAG_LOG_MAX_LINES);
+        }
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_diagMutex);
+    FILE *file = g_diagFile.load();
+    if (file == nullptr) {
+        file = std::fopen(DIAG_LOG_PATH, "a");
+        if (file == nullptr) {
+            // The game's external files dir may not exist yet; create it.
+            mkdir("/sdcard/Android", 0777);
+            mkdir("/sdcard/Android/data", 0777);
+            mkdir("/sdcard/Android/data/com.king.candycrushsaga", 0777);
+            mkdir("/sdcard/Android/data/com.king.candycrushsaga/files", 0777);
+            file = std::fopen(DIAG_LOG_PATH, "a");
+        }
+        if (file == nullptr) {
+            g_diagFileFailed.store(true);
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                    "DIAG log file unavailable (%s); logcat only", DIAG_LOG_PATH);
+            return;
+        }
+        g_diagFile.store(file);
+        g_diagStartMs.store(diagNowMs());
+        std::fprintf(file, "=== hxCandyCrush diagnostic log ===\n");
+        std::fprintf(file, "=== file: %s ===\n", DIAG_LOG_PATH);
+        std::fprintf(file, "=== tag: hxCandyCrush (logcat) ===\n");
+        std::fflush(file);
+    }
+    const uint64_t nowMs = diagNowMs();
+    const uint64_t startMs = g_diagStartMs.load();
+    const uint64_t relMs = nowMs >= startMs ? nowMs - startMs : 0;
+    std::fprintf(file, "[+%llu ms] %s\n", static_cast<unsigned long long>(relMs), message);
+    std::fflush(file);
+}
+
+// Originals for the diagnostic wrappers (saved in activate() before the
+// slots are replaced; the wrappers call through these).
+std::atomic<uintptr_t> g_origUnlock{0};
+std::atomic<uintptr_t> g_origLevelInt{0};
+std::atomic<uintptr_t> g_origLevelState{0};
+std::atomic<uintptr_t> g_origBoosterClick{0};
+std::atomic<uintptr_t> g_origBoosterCanUse{0};
+std::atomic<uintptr_t> g_origBoosterGuard{0};
+std::atomic<uintptr_t> g_origBoosterActivate{0};
+
+// CProgress vtable slot 4 (the unlock check): preserves the v1.4.0
+// behaviour (always true) and logs the original return + the GUID
+// fields so calls for the same level can be correlated. GUID layout
+// (from the fingerprint): [0]=u32, [4]=u16 (0x312d), [0x14]=i32.
+bool diagUnlock(const void *thiz, const void *guid) {
+    using UnlockFn = bool (*)(const void *, const void *);
+    const auto orig = reinterpret_cast<UnlockFn>(g_origUnlock.load());
+    const bool originalReturn = orig != nullptr ? orig(thiz, guid) : false;
+    uint32_t guid0 = 0;
+    uint16_t guid4 = 0;
+    int32_t guid14 = 0;
+    if (guid != nullptr) {
+        const auto *bytes = reinterpret_cast<const uint8_t *>(guid);
+        std::memcpy(&guid0, bytes, sizeof(guid0));
+        std::memcpy(&guid4, bytes + 4, sizeof(guid4));
+        std::memcpy(&guid14, bytes + 0x14, sizeof(guid14));
+    }
+    diagLog("UNLOCK thiz=%p guid0=%u guid4=0x%x guid14=%d orig=%d forced=1 caller=%p",
+            thiz, guid0, guid4, guid14, originalReturn ? 1 : 0,
+            __builtin_return_address(0));
+    return true;
+}
+
+// CLevelProgression vtable slot 3 (per-level int; calls GetLevelState
+// and returns the int at state+0x30, or 0 when there is no state entry).
+// The level id is at [key+0x14].
+int diagLevelInt(void *thiz, const void *key) {
+    using LevelIntFn = int (*)(void *, const void *);
+    const auto orig = reinterpret_cast<LevelIntFn>(g_origLevelInt.load());
+    const int result = orig != nullptr ? orig(thiz, key) : 0;
+    int32_t levelId = -1;
+    if (key != nullptr) {
+        std::memcpy(&levelId, reinterpret_cast<const uint8_t *>(key) + 0x14, sizeof(levelId));
+    }
+    diagLog("LEVELINT thiz=%p level=%d result=%d caller=%p",
+            thiz, levelId, result, __builtin_return_address(0));
+    return result;
+}
+
+// CLevelProgression vtable slot 5 (GetLevelState): returns a 0x38-byte
+// state + 1 has_value byte (0x39 bytes) BY VALUE via the x8 indirect-
+// result register. The wrapper is declared with the same struct-return
+// type so the compiler passes x8 through to the original and back to
+// the caller unchanged. has_value is at result+0x38; the int is at
+// result+0x30.
+struct LevelStateResult {
+    alignas(16) std::array<uint8_t, 0x40> bytes;
+};
+using GetLevelStateFn = LevelStateResult (*)(void *, const void *);
+LevelStateResult diagGetLevelState(void *thiz, const void *key) {
+    const auto orig = reinterpret_cast<GetLevelStateFn>(g_origLevelState.load());
+    LevelStateResult result = {};
+    if (orig != nullptr) result = orig(thiz, key);
+    int32_t levelId = -1;
+    if (key != nullptr) {
+        std::memcpy(&levelId, reinterpret_cast<const uint8_t *>(key) + 0x14, sizeof(levelId));
+    }
+    const int hasValue = result.bytes[0x38] != 0 ? 1 : 0;
+    int32_t stateInt = 0;
+    std::memcpy(&stateInt, result.bytes.data() + 0x30, sizeof(stateInt));
+    diagLog("LEVELSTATE thiz=%p level=%d has_value=%d state_int=%d caller=%p",
+            thiz, levelId, hasValue, stateInt, __builtin_return_address(0));
+    return result;
+}
+
+// CInGameBoosterMenu listener vtable slot 2 (the booster click
+// handler). void; the booster identity comes from the can-use /
+// activation logs that follow it.
+void diagBoosterClick(void *thiz, void *a1, void *a2) {
+    using ClickFn = void (*)(void *, void *, void *);
+    const auto orig = reinterpret_cast<ClickFn>(g_origBoosterClick.load());
+    if (orig != nullptr) orig(thiz, a1, a2);
+    diagLog("BOOSTER click fired thiz=%p caller=%p", thiz, __builtin_return_address(0));
+}
+
+// CBoosterSystem vtable slot 3 (can-use): (this, booster enum) -> bool.
+bool diagBoosterCanUse(void *thiz, int booster) {
+    using CanUseFn = bool (*)(void *, int);
+    const auto orig = reinterpret_cast<CanUseFn>(g_origBoosterCanUse.load());
+    const bool result = orig != nullptr ? orig(thiz, booster) : false;
+    diagLog("BOOSTER canuse booster=%d result=%d thiz=%p caller=%p",
+            booster, result ? 1 : 0, thiz, __builtin_return_address(0));
+    return result;
+}
+
+// CInGameInteractionGuard vtable slot 3 (the busy-guard check):
+// (this, id) -> bool.
+bool diagBoosterGuard(void *thiz, int id) {
+    using GuardFn = bool (*)(void *, int);
+    const auto orig = reinterpret_cast<GuardFn>(g_origBoosterGuard.load());
+    const bool result = orig != nullptr ? orig(thiz, id) : false;
+    diagLog("BOOSTER guard id=%d result=%d thiz=%p caller=%p",
+            id, result ? 1 : 0, thiz, __builtin_return_address(0));
+    return result;
+}
+
+// CInGameBoosterManager vtable slot 37 (activation): (this, a1, a2,
+// booster, a4) -> void. The booster is x3 (stored as 8 bytes to
+// [manager+0x120]); the active booster is read back from [manager+0x120]
+// after the original runs.
+void diagBoosterActivate(void *thiz, void *a1, void *a2, void *booster, int a4) {
+    using ActivateFn = void (*)(void *, void *, void *, void *, int);
+    const auto orig = reinterpret_cast<ActivateFn>(g_origBoosterActivate.load());
+    if (orig != nullptr) orig(thiz, a1, a2, booster, a4);
+    void *active = nullptr;
+    if (thiz != nullptr) {
+        active = *reinterpret_cast<void * const *>(reinterpret_cast<const uint8_t *>(thiz) + 0x120);
+    }
+    diagLog("BOOSTER activate booster=%p active120=%p thiz=%p caller=%p",
+            booster, active, thiz, __builtin_return_address(0));
+}
+
+// Adds one diagnostic (log-only) hook to the changes array. Validates
+// that the slot holds the expected function; on mismatch the hook is
+// SKIPPED with a warning and activate() continues (never fails the
+// patch — a wrong diagnostic address must not break the v1.4.0
+// behaviour). On success the original is saved for the wrapper.
+bool addDiagHook(Change *changes, size_t &changeCount, size_t maxChanges,
+        uintptr_t base, uintptr_t slot, uintptr_t expectedFn,
+        uintptr_t wrapperFn, std::atomic<uintptr_t> &origStorage, const char *name) {
+    if (slot == 0 || expectedFn == 0) {
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                "Diagnostic hook skipped: %s not available for this version", name);
+        return false;
+    }
+    const uintptr_t current = reinterpret_cast<std::atomic<uintptr_t> *>(base + slot)->load();
+    if (current != base + expectedFn && current != wrapperFn) {
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                "Diagnostic hook skipped: %s slot mismatch (current=%p expected=%p)",
+                name, reinterpret_cast<void *>(current),
+                reinterpret_cast<void *>(base + expectedFn));
+        return false;
+    }
+    if (current == base + expectedFn) origStorage.store(base + expectedFn);
+    if (origStorage.load() == 0) {
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                "Diagnostic hook skipped: %s original unknown", name);
+        return false;
+    }
+    if (changeCount >= maxChanges) {
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                "Diagnostic hook skipped: %s no free change slot", name);
+        return false;
+    }
+    changes[changeCount++] = {base + slot, base + expectedFn, wrapperFn};
+    return true;
+}
+#endif
 
 bool segmentsMatch(uintptr_t base, const GameProfile &profile) {
     struct Check {
@@ -507,9 +790,40 @@ jint activate(jint features) {
         // 0 code refs in 1.340+ (data-broker keys, telemetry removed).
         // Local-only: no King server sync; the official online account's
         // progress is unaffected.
+        // DIAGNOSTIC (v1.4.1): the unlock slot now points at diagUnlock,
+        // which calls the original, logs its return + the forced return
+        // (true), and returns true — preserving the v1.4.0 behaviour
+        // exactly. The original is the expected function (validated by
+        // the loop below before install).
+        g_origUnlock.store(base + profile->levelUnlockFunction);
         changes[changeCount++] = {base + profile->levelUnlockSlot,
                 base + profile->levelUnlockFunction,
-                reinterpret_cast<uintptr_t>(&unlocked)};
+                reinterpret_cast<uintptr_t>(&diagUnlock)};
+        // DIAGNOSTIC observer hooks (log-only). Each is added only if
+        // its slot holds the expected function; a mismatch SKIPS that
+        // hook with a warning and never fails activate().
+        const bool diagLevelIntOk = addDiagHook(changes.data(), changeCount, changes.size(),
+                base, profile->diagLevelIntSlot, profile->diagLevelIntFn,
+                reinterpret_cast<uintptr_t>(&diagLevelInt), g_origLevelInt, "LevelInt");
+        const bool diagLevelStateOk = addDiagHook(changes.data(), changeCount, changes.size(),
+                base, profile->diagLevelStateSlot, profile->diagLevelStateFn,
+                reinterpret_cast<uintptr_t>(&diagGetLevelState), g_origLevelState, "LevelState");
+        const bool diagClickOk = addDiagHook(changes.data(), changeCount, changes.size(),
+                base, profile->diagBoosterClickSlot, profile->diagBoosterClickFn,
+                reinterpret_cast<uintptr_t>(&diagBoosterClick), g_origBoosterClick, "BoosterClick");
+        const bool diagCanUseOk = addDiagHook(changes.data(), changeCount, changes.size(),
+                base, profile->diagBoosterCanUseSlot, profile->diagBoosterCanUseFn,
+                reinterpret_cast<uintptr_t>(&diagBoosterCanUse), g_origBoosterCanUse, "BoosterCanUse");
+        const bool diagGuardOk = addDiagHook(changes.data(), changeCount, changes.size(),
+                base, profile->diagBoosterGuardSlot, profile->diagBoosterGuardFn,
+                reinterpret_cast<uintptr_t>(&diagBoosterGuard), g_origBoosterGuard, "BoosterGuard");
+        const bool diagActivateOk = addDiagHook(changes.data(), changeCount, changes.size(),
+                base, profile->diagBoosterActivateSlot, profile->diagBoosterActivateFn,
+                reinterpret_cast<uintptr_t>(&diagBoosterActivate), g_origBoosterActivate, "BoosterActivate");
+        __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
+                "Diagnostic hooks: LevelInt=%d LevelState=%d Click=%d CanUse=%d Guard=%d Activate=%d",
+                diagLevelIntOk ? 1 : 0, diagLevelStateOk ? 1 : 0, diagClickOk ? 1 : 0,
+                diagCanUseOk ? 1 : 0, diagGuardOk ? 1 : 0, diagActivateOk ? 1 : 0);
 #endif
     }
     const long pageSize = sysconf(_SC_PAGESIZE);
@@ -547,6 +861,12 @@ jint activate(jint features) {
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves enabled, amount=%d", EXTRA_MOVES);
 #if !CANDY_CRUSH_SODA
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Levels unlocked locally");
+        // DIAGNOSTIC (v1.4.1): create the log file now (header on first
+        // open) and record the session start, so the file exists even if
+        // the user only opens the map and taps a level.
+        diagLog("DIAGNOSTIC session start; log file %s", DIAG_LOG_PATH);
+        __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
+                "Diagnostic logging enabled; file %s", DIAG_LOG_PATH);
 #endif
     }
     return 1;

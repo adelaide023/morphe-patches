@@ -62,8 +62,12 @@ int protectionAt(uintptr_t address, size_t size) {
 }
 
 struct Redirects {
-    std::array<Change, 20> changes = {};
-    std::array<Page, 20> pages = {};
+    // 32 slots: v1.4.0 uses 15 (13 unlock getters + moveLimit + level
+    // unlock); the v1.4.1 diagnostic adds 6 log-only observer hooks
+    // (CLevelProgression slot 3 + slot 5, booster click, can-use,
+    // guard, activation). Bumped from 20 so the diagnostic fits.
+    std::array<Change, 32> changes = {};
+    std::array<Page, 32> pages = {};
     size_t changeCount = 0;
     size_t pageCount = 0;
     size_t pageSize = 0;
