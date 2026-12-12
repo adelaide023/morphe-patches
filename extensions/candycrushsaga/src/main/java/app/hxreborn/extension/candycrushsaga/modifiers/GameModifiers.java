@@ -22,6 +22,7 @@ package app.hxreborn.extension.candycrushsaga.modifiers;
 
 import java.lang.ref.WeakReference;
 
+import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -30,12 +31,11 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
-import android.widget.TextView;
 
 import app.hxreborn.extension.candycrushsaga.boosters.Boosters;
 
@@ -100,10 +100,11 @@ public final class GameModifiers {
 	}
 
 	/**
-	 * Shows the patch's own "+N" overlay (a game-style starburst), drawn by the
-	 * patch itself - no game hooks, so it appears every level, offline and
-	 * online. Called from native code (moveLimit) via a JNI upcall; posts to
-	 * the UI thread and does nothing if the Activity is gone.
+	 * Shows the patch's own "+N" overlay (a game-style yellow arrow with
+	 * twinkling sparkles, like the game's own +1 popup), drawn by the patch
+	 * itself - no game hooks, so it appears every level, offline and online.
+	 * Called from native code (the delayed popup thread) via a JNI upcall;
+	 * posts to the UI thread and does nothing if the Activity is gone.
 	 *
 	 * @param amount the number of extra moves to show
 	 */
@@ -183,45 +184,47 @@ public final class GameModifiers {
 		final FrameLayout root = new FrameLayout(activity);
 		root.setLayoutParams(new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		final FrameLayout pop = new FrameLayout(activity);
-		FrameLayout.LayoutParams popParams = new FrameLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		popParams.gravity = Gravity.CENTER;
-		pop.setLayoutParams(popParams);
 		float density = activity.getResources().getDisplayMetrics().density;
-		int burstSize = (int) (220 * density);
-		StarburstView burst = new StarburstView(activity);
-		burst.setLayoutParams(new FrameLayout.LayoutParams(burstSize, burstSize));
-		pop.addView(burst);
-		TextView label = new TextView(activity);
-		label.setText("+" + amount);
-		label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 56);
-		label.setTypeface(Typeface.DEFAULT_BOLD);
-		label.setTextColor(Color.WHITE);
-		label.setShadowLayer(8f, 0f, 3f, Color.BLACK);
-		FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		labelParams.gravity = Gravity.CENTER;
-		label.setLayoutParams(labelParams);
-		pop.addView(label);
+		int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
+		int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
+		int popWidth = (int) (300 * density);
+		int popHeight = (int) (220 * density);
+		final PopupView pop = new PopupView(activity, amount);
+		FrameLayout.LayoutParams popParams = new FrameLayout.LayoutParams(popWidth, popHeight);
+		// Right side of the board, ~44% height - where the game's own +1
+		// popup consistently appears (level 8633 frames: centre ~73% width,
+		// ~44% height). The board's exact position varies by level, so this
+		// screen-relative spot is the best match.
+		popParams.gravity = Gravity.TOP | Gravity.LEFT;
+		popParams.leftMargin = (int) (0.73f * screenWidth - popWidth / 2f);
+		popParams.topMargin = (int) (0.44f * screenHeight - popHeight / 2f);
+		pop.setLayoutParams(popParams);
 		root.addView(pop);
 		decor.addView(root);
-		// Pop in, hold while the delayed add lands (~1200 ms), fade out, remove.
-		pop.setScaleX(0.5f);
-		pop.setScaleY(0.5f);
+		// Pop in with a bounce like the game's own +1 popup, sparkles
+		// twinkle, hold while the delayed add lands (~300 ms later), fade
+		// out, remove. Total ~1.25 s.
+		pop.setScaleX(0.6f);
+		pop.setScaleY(0.6f);
 		pop.setAlpha(0f);
-		pop.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(300).start();
+		pop.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(250)
+				.setInterpolator(new OvershootInterpolator(2.0f)).start();
+		final ObjectAnimator twinkle = ObjectAnimator.ofFloat(pop, "sparklePhase", 0f, 1f);
+		twinkle.setDuration(500);
+		twinkle.setRepeatCount(2);
+		twinkle.start();
 		pop.postDelayed(new Runnable() {
 			@Override
 			public void run() {
-				pop.animate().alpha(0f).setDuration(400).withEndAction(new Runnable() {
+				twinkle.cancel();
+				pop.animate().alpha(0f).setDuration(300).withEndAction(new Runnable() {
 					@Override
 					public void run() {
 						decor.removeView(root);
 					}
 				}).start();
 			}
-		}, 1200);
+		}, 950);
 	}
 
 	private static void runOnGameThread(Activity current, Runnable runnable) {
@@ -229,46 +232,142 @@ public final class GameModifiers {
 
 	private static native int activate(int features);
 
-	/** Yellow starburst drawn behind the "+N" label, like the game's own popup. */
-	private static final class StarburstView extends View {
+	/** Yellow right-pointing arrow with "+N" and twinkling sparkles, drawn to match the game's own +1 popup. */
+	private static final class PopupView extends View {
+		// x, y (fractions of the view), size in dp, pink (1) or white (0), twinkle phase offset.
+		private static final float[][] SPARKLES = {
+			{0.08f, 0.18f, 14f, 0f, 0.0f},
+			{0.22f, 0.06f, 10f, 1f, 0.3f},
+			{0.34f, 0.16f, 12f, 0f, 0.6f},
+			{0.04f, 0.44f, 12f, 1f, 0.9f},
+			{0.16f, 0.36f, 9f, 0f, 0.2f},
+			{0.30f, 0.54f, 11f, 1f, 0.5f},
+			{0.10f, 0.72f, 13f, 0f, 0.8f},
+			{0.26f, 0.86f, 10f, 1f, 0.1f},
+			{0.44f, 0.90f, 9f, 0f, 0.4f},
+			{0.58f, 0.10f, 11f, 1f, 0.7f},
+		};
+
 		private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint textFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint textStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint sparklePink = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint sparkleWhite = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Path path = new Path();
+		private final String label;
+		private final float density;
+		private float arrowLeft;
+		private float arrowRight;
+		private float arrowTop;
+		private float arrowBottom;
+		private float arrowMiddle;
+		private float arrowPoint;
+		private float sparklePhase;
 
-		StarburstView(Context context) {
+		PopupView(Context context, int amount) {
 			super(context);
+			this.label = "+" + amount;
+			this.density = context.getResources().getDisplayMetrics().density;
+			float scaledDensity = context.getResources().getDisplayMetrics().scaledDensity;
 			this.fill.setColor(0xFFFFC107);
 			this.fill.setStyle(Paint.Style.FILL);
 			this.stroke.setColor(0xFFF57F17);
 			this.stroke.setStyle(Paint.Style.STROKE);
-			this.stroke.setStrokeWidth(6f);
+			this.stroke.setStrokeWidth(4f * this.density);
+			this.stroke.setStrokeJoin(Paint.Join.ROUND);
+			this.textFill.setColor(Color.WHITE);
+			this.textFill.setStyle(Paint.Style.FILL);
+			this.textFill.setTypeface(Typeface.DEFAULT_BOLD);
+			this.textFill.setTextSize(46f * scaledDensity);
+			this.textFill.setTextAlign(Paint.Align.CENTER);
+			this.textStroke.setColor(0xFFE65100);
+			this.textStroke.setStyle(Paint.Style.STROKE);
+			this.textStroke.setStrokeWidth(5f * this.density);
+			this.textStroke.setStrokeJoin(Paint.Join.ROUND);
+			this.textStroke.setTypeface(Typeface.DEFAULT_BOLD);
+			this.textStroke.setTextSize(46f * scaledDensity);
+			this.textStroke.setTextAlign(Paint.Align.CENTER);
+			this.sparklePink.setColor(0xFFF06292);
+			this.sparklePink.setStyle(Paint.Style.FILL);
+			this.sparkleWhite.setColor(Color.WHITE);
+			this.sparkleWhite.setStyle(Paint.Style.FILL);
+			this.sparklePhase = 0f;
+		}
+
+		public void setSparklePhase(float phase) {
+			this.sparklePhase = phase;
+			this.invalidate();
+		}
+
+		@Override
+		protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+			super.onSizeChanged(width, height, oldWidth, oldHeight);
+			this.arrowLeft = width * 0.40f;
+			this.arrowRight = width * 0.98f;
+			this.arrowTop = height * 0.28f;
+			this.arrowBottom = height * 0.72f;
+			this.arrowMiddle = (this.arrowTop + this.arrowBottom) / 2f;
+			this.arrowPoint = (this.arrowBottom - this.arrowTop) * 0.55f;
 		}
 
 		@Override
 		protected void onDraw(Canvas canvas) {
 			super.onDraw(canvas);
-			int width = getWidth();
-			int height = getHeight();
-			float cx = width / 2f;
-			float cy = height / 2f;
-			float outer = Math.min(width, height) / 2f;
-			float inner = outer * 0.72f;
-			int points = 12;
-			this.path.reset();
-			for (int i = 0; i < points * 2; i++) {
-				float radius = (i % 2 == 0) ? outer : inner;
-				double angle = Math.PI * i / points - Math.PI / 2;
-				float x = cx + (float) (radius * Math.cos(angle));
-				float y = cy + (float) (radius * Math.sin(angle));
-				if (i == 0) {
-					this.path.moveTo(x, y);
-				} else {
-					this.path.lineTo(x, y);
+			this.drawSparkles(canvas);
+			this.drawArrow(canvas);
+			this.drawLabel(canvas);
+		}
+
+		private void drawSparkles(Canvas canvas) {
+			float width = getWidth();
+			float height = getHeight();
+			for (int i = 0; i < SPARKLES.length; i++) {
+				float[] sparkle = SPARKLES[i];
+				float centreX = sparkle[0] * width;
+				float centreY = sparkle[1] * height;
+				float outer = sparkle[2] * this.density;
+				float inner = outer * 0.28f;
+				float twinkle = (float) Math.abs(Math.sin((this.sparklePhase + sparkle[4]) * Math.PI));
+				Paint paint = sparkle[3] == 1f ? this.sparklePink : this.sparkleWhite;
+				paint.setAlpha((int) (255 * (0.35f + 0.65f * twinkle)));
+				this.path.reset();
+				for (int j = 0; j < 8; j++) {
+					float radius = (j % 2 == 0) ? outer : inner;
+					double angle = Math.PI * j / 4 - Math.PI / 2;
+					float x = centreX + (float) (radius * Math.cos(angle));
+					float y = centreY + (float) (radius * Math.sin(angle));
+					if (j == 0) {
+						this.path.moveTo(x, y);
+					} else {
+						this.path.lineTo(x, y);
+					}
 				}
+				this.path.close();
+				canvas.drawPath(this.path, paint);
 			}
+		}
+
+		private void drawArrow(Canvas canvas) {
+			float notch = (this.arrowBottom - this.arrowTop) * 0.18f;
+			this.path.reset();
+			this.path.moveTo(this.arrowLeft, this.arrowTop);
+			this.path.lineTo(this.arrowRight - this.arrowPoint, this.arrowTop);
+			this.path.lineTo(this.arrowRight, this.arrowMiddle);
+			this.path.lineTo(this.arrowRight - this.arrowPoint, this.arrowBottom);
+			this.path.lineTo(this.arrowLeft, this.arrowBottom);
+			this.path.lineTo(this.arrowLeft + notch, this.arrowMiddle);
 			this.path.close();
 			canvas.drawPath(this.path, this.fill);
 			canvas.drawPath(this.path, this.stroke);
+		}
+
+		private void drawLabel(Canvas canvas) {
+			float centreX = (this.arrowLeft + this.arrowRight - this.arrowPoint) / 2f;
+			Paint.FontMetrics metrics = this.textFill.getFontMetrics();
+			float baseline = this.arrowMiddle - (metrics.ascent + metrics.descent) / 2f;
+			canvas.drawText(this.label, centreX, baseline, this.textStroke);
+			canvas.drawText(this.label, centreX, baseline, this.textFill);
 		}
 	}
 
