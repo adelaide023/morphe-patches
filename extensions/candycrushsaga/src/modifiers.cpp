@@ -261,6 +261,26 @@ bool segmentsMatch(uintptr_t base, const GameProfile &profile) {
 // ~2.25 s and the board was visible ~3.38 s) -> show the overlay -> sleep
 // ~300 ms -> write base+105 through the setter, so the counter ticks WITH
 // the popup, mirroring the game's PlayAnimation -> ApplyMoves order.
+// v1.3.2 complaint (level 8635 screenshot, 2026-12-12 11:38 IST): the arrow
+// was FAR too big (~34% of the screen, cut off at the right edge) and
+// overlapped the big intro candy bag instead of popping out from it. The
+// user's pick: "Beech wali badi candy se pop out ho". Before v1.3.3 the
+// game's own code was read (POPUP-APPCODE.md): PlayAnimation has NO
+// position argument - the +1 appears at a FIXED scene-defined spot with an
+// ELASTIC scale pop (0.01 -> 1.0 in 75 ms), sparkles at ~0.55-0.65 s, a
+// SHRINK disappear at 2.6 s, and the counter ticks only AFTER the popup
+// disappears (AddExtraMoves at timeline end, 3.3 s). It never pops out
+// from any candy and never travels. v1.3.3 therefore uses the game's real
+// mechanism for the pop itself (elastic scale, dark-red digit outline,
+// sparkles, shrink disappear, add after the popup is gone) and honours the
+// user's pick for the origin: the arrow starts tiny at the board centre
+// (~50% width, ~44% height, where the big candy is) and pops + slides to
+// the right side (~73% width). The centre-origin travel is the user's
+// requested interpretation, NOT the game's mechanism. The overlay is also
+// much smaller (~180 dp, ~20% of the screen for "+105") and fully
+// on-screen. The delayed thread now sleeps ~1200 ms -> show the overlay
+// -> sleep ~1500 ms (overlay is gone by ~1350 ms) -> write base+105, so
+// the counter ticks after the popup disappears, like the game.
 // JNI bridge, saved once in the JNI activate() wrapper (which has a
 // JNIEnv*). FindClass/GlobalRef must happen there - from the game thread
 // the class-loader context is wrong, so only the global ref + method ID
@@ -310,13 +330,16 @@ bool showOverlayPopup() {
 }
 
 // Runs on a detached thread: waits ~1200 ms so the board is visible, shows
-// the patch's own "+105" overlay, waits ~300 ms so the popup is on screen
-// first, then writes base+105 through the setter so the counter ticks WITH
-// the popup. If the overlay fails to show (Activity gone), the setter write
-// still happens - bonus preserved, just no popup. Skips everything if a new
-// level has started (new GameState pointer) - the recorded pointer would be
-// stale. A level cannot be torn down within 1200 ms of init in practice
-// (the intro alone takes longer), so the pointer is alive when this runs.
+// the patch's own "+105" overlay, waits ~1500 ms so the popup has finished
+// (pop ~350 ms + hold ~700 ms + shrink ~300 ms = ~1350 ms) and is gone,
+// then writes base+105 through the setter so the counter ticks AFTER the
+// popup disappears - like the game's AddExtraMoves at timeline end (see
+// POPUP-APPCODE.md). If the overlay fails to show (Activity gone), the
+// setter write still happens - bonus preserved, just no popup. Skips
+// everything if a new level has started (new GameState pointer) - the
+// recorded pointer would be stale. A level cannot be torn down within
+// 1200 ms of init in practice (the intro alone takes longer), so the
+// pointer is alive when this runs.
 void delayedPopupAndAdd(void *state, int baseLimit, uintptr_t setter) {
     std::this_thread::sleep_for(std::chrono::milliseconds(1200));
     if (state != g_lastGameState.load()) return;
@@ -324,7 +347,7 @@ void delayedPopupAndAdd(void *state, int baseLimit, uintptr_t setter) {
         __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
                 "Extra moves overlay failed; add still applies");
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
     if (state != g_lastGameState.load()) return;
     reinterpret_cast<void (*)(void *, int)>(setter)(state, baseLimit + EXTRA_MOVES);
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves delayed add, amount=%d", EXTRA_MOVES);
@@ -349,9 +372,10 @@ int moveLimit(void *state) {
         // Overlay path (once per level): return the ORIGINAL limit so the
         // counter shows base first. A detached thread shows the patch's own
         // "+105" overlay ~1200 ms later (when the board is visible) and adds
-        // 105 ~300 ms after that, so the counter ticks with the popup. The
-        // JNI bridge must be ready at this point; if it is not, fall back
-        // to the baked-in boost below (bonus never lost).
+        // 105 ~1500 ms after that, just after the overlay disappears, so the
+        // counter ticks after the popup. The JNI bridge must be ready at
+        // this point; if it is not, fall back to the baked-in boost below
+        // (bonus never lost).
         if (!g_overlayShownThisLevel.load()) {
             if (g_javaVm.load() != nullptr && g_modifiersClass.load() != nullptr
                     && g_showPopupMethod.load() != nullptr) {
