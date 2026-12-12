@@ -16,7 +16,7 @@ private const val MODIFIERS = "Lapp/hxreborn/extension/candycrushsaga/modifiers/
 @Suppress("unused")
 val addExtraMovesPatch = patch(
     name = "Add extra moves",
-    description = "Starts every level with 10 to 20 random extra moves.",
+    description = "Starts every level with 105 extra moves.",
 ) {
     compatibleWith(AppCompatibilities.CANDY_CRUSH_SAGA)
     availability(requireArm64StandardInstall)
