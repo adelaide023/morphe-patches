@@ -1,3 +1,13 @@
+## [1.2.0](https://github.com/adelaide023/morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-12)
+
+### New Features
+
+* show +105 bonus as the game's own popup at level start ([7df3530](https://github.com/adelaide023/morphe-patches/commit/7df35305eb4db6e869503bce64e66c925d6dccdd))
+* show +105 bonus as the game's own popup at level start ([8076a6e](https://github.com/adelaide023/morphe-patches/commit/8076a6ea0baa8a9bf30c0df092e93602544c26ac))
+* show +105 bonus as the game's own popup at level start ([2b34413](https://github.com/adelaide023/morphe-patches/commit/2b34413114b6ff4273c8b09e33ade7537da6f64a))
+* show +105 bonus as the game's own popup at level start ([0aa3d51](https://github.com/adelaide023/morphe-patches/commit/0aa3d51237688a08ebcb711a47508437de38889d))
+* show +105 bonus as the game's own popup at level start ([8606090](https://github.com/adelaide023/morphe-patches/commit/8606090b5b72123d7ebdd86c7a5337e081daed0a))
+
 ## [1.1.0](https://github.com/adelaide023/morphe-patches/compare/v1.0.1...v1.1.0) (2026-12-12)
 
 ### New Features
