@@ -237,25 +237,34 @@ bool segmentsMatch(uintptr_t base, const GameProfile &profile) {
 
 #if !CANDY_CRUSH_SODA
 // Patch-drawn "+105" overlay (Saga only). The game's own ExtraMoves popup
-// is tied to its online grant system, so it can never fire reliably — the
+// is tied to its online grant system, so it can never fire reliably - the
 // v1.3.0 grant flow (setup/HUD-Load/observer hooks + ApplyMoves) produced
 // NO popup in 3 levels (8620/8621/8622) and is removed entirely. The patch
 // draws its own overlay instead: a JNI upcall to
 // GameModifiers.showExtraMovesPopup(int), which posts a game-style "+105"
-// burst to the UI thread — no game hooks, so it shows every level, offline
-// and online. The moves are added with a delayed setter write (~1200 ms
-// later), so the sequence is base -> overlay -> base+105, exactly what the
-// user asked for. Whether a later setter write updates the DISPLAYED
-// counter is the open question for the in-game test: v1.0.0 evidence shows
-// the display reads the tracker's cached limit (a setter-only write at init
-// never showed), but the tracker may clobber the GameState field only once
-// at init, in which case a later write DOES update the display. If the test
-// shows the counter does NOT rise, revert to returning limit+105 at init
-// (overlay still every time) — the bonus must never be lost.
+// popup to the UI thread - no game hooks, so it shows every level, offline
+// and online. The moves are added with a delayed setter write, so the
+// sequence is base -> overlay -> base+105, exactly what the user asked for.
+// v1.3.1 IN-GAME PROOF (level 8633, 2026-12-12 11:19 IST): base 16 ->
+// overlay -> counter 122 = 16+105+1 game award. The delayed setter write
+// DOES update the displayed counter - the open question is answered YES.
+// v1.3.1 complaint: the animation is not exactly like the game's +1 popup
+// (level 8633 video frames in preserve/popup/frames-v131). The v1.3.1
+// starburst fired immediately at moveLimit (over the loading screen), wrong
+// shape (starburst, not the +1's right-pointing arrow), wrong position
+// (centred, not the right side of the board at ~44% height), no sparkles,
+// and the counter jumped 1.2 s later. v1.3.2 fixes all of it: the overlay
+// is a yellow right-pointing arrow with "+105" in white bold text with a
+// red/orange outline plus twinkling pink/white sparkles, on the right side
+// of the board at ~44% height, and the timing moved into the delayed
+// thread - sleep ~1200 ms (board just visible; in the video moveLimit fired
+// ~2.25 s and the board was visible ~3.38 s) -> show the overlay -> sleep
+// ~300 ms -> write base+105 through the setter, so the counter ticks WITH
+// the popup, mirroring the game's PlayAnimation -> ApplyMoves order.
 // JNI bridge, saved once in the JNI activate() wrapper (which has a
-// JNIEnv*). FindClass/GlobalRef must happen there — from the game thread
+// JNIEnv*). FindClass/GlobalRef must happen there - from the game thread
 // the class-loader context is wrong, so only the global ref + method ID
-// saved during activate() are used from moveLimit.
+// saved during activate() are used from moveLimit and the delayed thread.
 std::atomic<JavaVM *> g_javaVm{nullptr};
 std::atomic<jclass> g_modifiersClass{nullptr};
 std::atomic<jmethodID> g_showPopupMethod{nullptr};
@@ -264,9 +273,9 @@ std::atomic<void *> g_lastGameState{nullptr};
 std::atomic<bool> g_overlayShownThisLevel{false};
 
 // Shows the patch's own "+105" overlay via
-// GameModifiers.showExtraMovesPopup. Attaches the calling (game) thread to
-// the JVM if needed; a thread that was already attached is left attached.
-// Returns false on any failure (caller falls back to the baked-in boost).
+// GameModifiers.showExtraMovesPopup. Attaches the calling thread to the JVM
+// if needed; a thread that was already attached is left attached. Returns
+// false on any failure (caller still applies the add - bonus never lost).
 bool showOverlayPopup() {
     JavaVM *vm = g_javaVm.load();
     jclass clazz = g_modifiersClass.load();
@@ -300,14 +309,22 @@ bool showOverlayPopup() {
     return ok;
 }
 
-// Runs on a detached thread: waits ~1200 ms (the overlay is on screen by
-// then), then writes base+105 through the setter so the counter rises after
-// the overlay appears. Skips the write if a new level has started (new
-// GameState pointer) — the recorded pointer would be stale. A level cannot
-// be torn down within 1200 ms of init in practice (the intro alone takes
-// longer), so the pointer is alive when this runs.
-void delayedAddMoves(void *state, int baseLimit, uintptr_t setter) {
+// Runs on a detached thread: waits ~1200 ms so the board is visible, shows
+// the patch's own "+105" overlay, waits ~300 ms so the popup is on screen
+// first, then writes base+105 through the setter so the counter ticks WITH
+// the popup. If the overlay fails to show (Activity gone), the setter write
+// still happens - bonus preserved, just no popup. Skips everything if a new
+// level has started (new GameState pointer) - the recorded pointer would be
+// stale. A level cannot be torn down within 1200 ms of init in practice
+// (the intro alone takes longer), so the pointer is alive when this runs.
+void delayedPopupAndAdd(void *state, int baseLimit, uintptr_t setter) {
     std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+    if (state != g_lastGameState.load()) return;
+    if (!showOverlayPopup()) {
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                "Extra moves overlay failed; add still applies");
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
     if (state != g_lastGameState.load()) return;
     reinterpret_cast<void (*)(void *, int)>(setter)(state, baseLimit + EXTRA_MOVES);
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves delayed add, amount=%d", EXTRA_MOVES);
@@ -330,18 +347,20 @@ int moveLimit(void *state) {
             g_overlayShownThisLevel.store(false);
         }
         // Overlay path (once per level): return the ORIGINAL limit so the
-        // counter shows base first, show the patch's own "+105" overlay,
-        // and add 105 with a delayed setter write (~1200 ms later) so the
-        // counter rises to base+105 after the overlay appears.
+        // counter shows base first. A detached thread shows the patch's own
+        // "+105" overlay ~1200 ms later (when the board is visible) and adds
+        // 105 ~300 ms after that, so the counter ticks with the popup. The
+        // JNI bridge must be ready at this point; if it is not, fall back
+        // to the baked-in boost below (bonus never lost).
         if (!g_overlayShownThisLevel.load()) {
-            if (showOverlayPopup()) {
+            if (g_javaVm.load() != nullptr && g_modifiersClass.load() != nullptr
+                    && g_showPopupMethod.load() != nullptr) {
                 const uintptr_t setter = base + profile->moveLimitSetter;
                 try {
-                    std::thread(delayedAddMoves, state, limit, setter).detach();
+                    std::thread(delayedPopupAndAdd, state, limit, setter).detach();
                 } catch (...) {
                     // Thread spawn failed: fall through to the baked-in
-                    // boost below (bonus never lost; the overlay is already
-                    // showing, so the counter just starts at base+105).
+                    // boost below (bonus never lost).
                     __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
                             "Extra moves delayed add thread failed; using baked-in boost");
                     reinterpret_cast<void (*)(void *, int)>(setter)(state, limit + EXTRA_MOVES);
@@ -350,12 +369,12 @@ int moveLimit(void *state) {
                 }
                 g_overlayShownThisLevel.store(true);
                 __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
-                        "Extra moves overlay triggered, base limit=%d", limit);
+                        "Extra moves overlay scheduled, base limit=%d", limit);
                 return limit;
             }
-            // Upcall failed: fall through to the baked-in boost below.
+            // Bridge not ready: fall through to the baked-in boost below.
             __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
-                    "Extra moves overlay failed; using baked-in boost");
+                    "Extra moves overlay skipped: JNI bridge not ready; using baked-in boost");
         }
 #endif
         // The tracker stores this function's return value (w0) as the move
