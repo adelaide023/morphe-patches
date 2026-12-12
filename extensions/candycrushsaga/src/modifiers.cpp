@@ -252,8 +252,12 @@ int moveLimit(void *state) {
     const int extraMoves = randomExtraMoves();
     if (caller == base + profile->trackerMoveLimitReturn && limit > 0
             && limit <= std::numeric_limits<int>::max() - EXTRA_MOVES_MAX) {
+        // The tracker stores this function's return value (w0) as the move
+        // limit, so the boosted value must be RETURNED as well as written
+        // via the setter — returning the original limit discards the bonus.
         reinterpret_cast<void (*)(void *, int)>(base + profile->moveLimitSetter)(state, limit + extraMoves);
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves added, amount=%d", extraMoves);
+        return limit + extraMoves;
     }
     return limit;
 }
