@@ -1,3 +1,14 @@
+## [1.3.1](https://github.com/adelaide023/morphe-patches/compare/v1.3.0...v1.3.1) (2026-12-12)
+
+### Bug Fixes
+
+* show +105 as the patch's own overlay, base first then add ([8d31338](https://github.com/adelaide023/morphe-patches/commit/8d31338fdce0fd3333aa0f832e8ed468a0d694db))
+* show +105 as the patch's own overlay, base first then add ([39752b4](https://github.com/adelaide023/morphe-patches/commit/39752b4b305402b75fc590f3f4d4fc43e6e138f3))
+* show +105 as the patch's own overlay, base first then add ([ce389a6](https://github.com/adelaide023/morphe-patches/commit/ce389a656cb7519d406b038dfcc87eddf77ab4f7))
+* show +105 as the patch's own overlay, base first then add ([9596d67](https://github.com/adelaide023/morphe-patches/commit/9596d67dbbed091e35f5e2708efd577a08eb6efb))
+* show +105 as the patch's own overlay, base first then add ([1e14dea](https://github.com/adelaide023/morphe-patches/commit/1e14deaaa36a39ed8abe4a26379b03257de65d16))
+* show +105 as the patch's own overlay, base first then add ([7e7b231](https://github.com/adelaide023/morphe-patches/commit/7e7b231bae07cc1a8e86d903ac4e86856232173c))
+
 ## [1.3.0](https://github.com/adelaide023/morphe-patches/compare/v1.2.0...v1.3.0) (2026-12-12)
 
 ### New Features
