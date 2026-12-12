@@ -22,7 +22,7 @@ package app.hxreborn.extension.candycrushsaga.modifiers;
 
 import java.lang.ref.WeakReference;
 
-import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -209,9 +209,15 @@ public final class GameModifiers {
 		pop.setAlpha(0f);
 		pop.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(250)
 				.setInterpolator(new OvershootInterpolator(2.0f)).start();
-		final ObjectAnimator twinkle = ObjectAnimator.ofFloat(pop, "sparklePhase", 0f, 1f);
+		final ValueAnimator twinkle = ValueAnimator.ofFloat(0f, 1f);
 		twinkle.setDuration(500);
 		twinkle.setRepeatCount(2);
+		twinkle.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+			@Override
+			public void onAnimationUpdate(ValueAnimator animation) {
+				pop.setSparklePhase((Float) animation.getAnimatedValue());
+			}
+		});
 		twinkle.start();
 		pop.postDelayed(new Runnable() {
 			@Override
@@ -295,11 +301,6 @@ public final class GameModifiers {
 			this.sparklePhase = 0f;
 		}
 
-		public void setSparklePhase(float phase) {
-			this.sparklePhase = phase;
-			this.invalidate();
-		}
-
 		@Override
 		protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
 			super.onSizeChanged(width, height, oldWidth, oldHeight);
@@ -319,6 +320,11 @@ public final class GameModifiers {
 			this.drawLabel(canvas);
 		}
 
+		void setSparklePhase(float phase) {
+			this.sparklePhase = phase;
+			this.invalidate();
+		}
+
 		private void drawSparkles(Canvas canvas) {
 			float width = getWidth();
 			float height = getHeight();
@@ -329,7 +335,7 @@ public final class GameModifiers {
 				float outer = sparkle[2] * this.density;
 				float inner = outer * 0.28f;
 				float twinkle = (float) Math.abs(Math.sin((this.sparklePhase + sparkle[4]) * Math.PI));
-				Paint paint = sparkle[3] == 1f ? this.sparklePink : this.sparkleWhite;
+				Paint paint = (sparkle[3] == 1f) ? this.sparklePink : this.sparkleWhite;
 				paint.setAlpha((int) (255 * (0.35f + 0.65f * twinkle)));
 				this.path.reset();
 				for (int j = 0; j < 8; j++) {
