@@ -1,3 +1,12 @@
+## [1.4.0](https://github.com/adelaide023/morphe-patches/compare/v1.3.3...v1.4.0) (2026-12-12)
+
+### New Features
+
+* unlock all levels locally in Candy Crush Saga ([1eca583](https://github.com/adelaide023/morphe-patches/commit/1eca5838c701afa653356d90893c0d95e301ccf7))
+* unlock all levels locally in Candy Crush Saga ([b766185](https://github.com/adelaide023/morphe-patches/commit/b7661852b89f978a810b39ed20ca82470276d757))
+* unlock all levels locally in Candy Crush Saga ([bba57ce](https://github.com/adelaide023/morphe-patches/commit/bba57ce406eab0dd6f06abdc57ec34fd24a6ecd4))
+* unlock all levels locally in Candy Crush Saga ([3a0bb3d](https://github.com/adelaide023/morphe-patches/commit/3a0bb3ddafb1c5d97e4d4bdcd7b84700701d6e8f))
+
 ## [1.3.3](https://github.com/adelaide023/morphe-patches/compare/v1.3.2...v1.3.3) (2026-12-12)
 
 ### Bug Fixes
