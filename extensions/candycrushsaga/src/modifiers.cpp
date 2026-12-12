@@ -34,8 +34,6 @@
 #include <cstring>
 #include <memory>
 #include <limits>
-#include <chrono>
-#include <random>
 
 namespace {
 
@@ -50,15 +48,7 @@ constexpr uintptr_t UNLOCK_SLOT = 0x18;
 constexpr uintptr_t BUILD_ID_OFFSET = 0x2e0;
 constexpr jint UNLOCK_SLOTS = 1;
 constexpr jint ADD_MOVES = 2;
-constexpr int EXTRA_MOVES_MIN = 10;
-constexpr int EXTRA_MOVES_MAX = 20;
-
-int randomExtraMoves() {
-    static std::mt19937 rng(static_cast<unsigned>(
-            std::chrono::steady_clock::now().time_since_epoch().count()));
-    std::uniform_int_distribution<int> dist(EXTRA_MOVES_MIN, EXTRA_MOVES_MAX);
-    return dist(rng);
-}
+constexpr int EXTRA_MOVES = 105;
 std::atomic<uintptr_t> activeBase{0};
 
 struct UnlockGetter {
@@ -249,15 +239,14 @@ int moveLimit(void *state) {
     const GameProfile *profile = activeProfile.load();
     if (profile == nullptr) return 0;
     const int limit = reinterpret_cast<int (*)(void *)>(base + profile->moveLimitGetter)(state);
-    const int extraMoves = randomExtraMoves();
     if (caller == base + profile->trackerMoveLimitReturn && limit > 0
-            && limit <= std::numeric_limits<int>::max() - EXTRA_MOVES_MAX) {
+            && limit <= std::numeric_limits<int>::max() - EXTRA_MOVES) {
         // The tracker stores this function's return value (w0) as the move
         // limit, so the boosted value must be RETURNED as well as written
         // via the setter — returning the original limit discards the bonus.
-        reinterpret_cast<void (*)(void *, int)>(base + profile->moveLimitSetter)(state, limit + extraMoves);
-        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves added, amount=%d", extraMoves);
-        return limit + extraMoves;
+        reinterpret_cast<void (*)(void *, int)>(base + profile->moveLimitSetter)(state, limit + EXTRA_MOVES);
+        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves added, amount=%d", EXTRA_MOVES);
+        return limit + EXTRA_MOVES;
     }
     return limit;
 }
@@ -366,7 +355,7 @@ jint activate(jint features) {
                 "Booster slots unlocked, count=%zu", profile->unlockGetterCount);
     }
     if ((features & ADD_MOVES) != 0) {
-        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves enabled, range=%d-%d", EXTRA_MOVES_MIN, EXTRA_MOVES_MAX);
+        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves enabled, amount=%d", EXTRA_MOVES);
     }
     return 1;
 }
