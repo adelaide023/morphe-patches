@@ -105,6 +105,15 @@ public final class GameModifiers {
 	 * itself - no game hooks, so it appears every level, offline and online.
 	 * Called from native code (the delayed popup thread) via a JNI upcall;
 	 * posts to the UI thread and does nothing if the Activity is gone.
+	 * v1.3.3: the arrow pops out from the big centre candy (it starts tiny
+	 * at the board centre and grows + slides to the right side, like the
+	 * user asked) and is smaller than v1.3.2 (which was ~34% of the screen
+	 * and cut off at the right edge). The pop itself is the game's own
+	 * mechanism - an elastic scale pop (0.01 -> 1.0) with sparkles, and the
+	 * counter ticks after the popup disappears (see POPUP-APPCODE.md: the
+	 * game's +1 never actually travels from a candy; the centre origin is
+	 * the user's requested interpretation, the elastic pop / sparkles /
+	 * shrink / dark-red outline are the game's real behaviour).
 	 *
 	 * @param amount the number of extra moves to show
 	 */
@@ -187,28 +196,55 @@ public final class GameModifiers {
 		float density = activity.getResources().getDisplayMetrics().density;
 		int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
 		int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
-		int popWidth = (int) (300 * density);
-		int popHeight = (int) (220 * density);
+		// Smaller arrow than v1.3.2 (300 dp was ~34% of the screen and cut
+		// off at the right edge; the game's +1 badge is ~12% of the screen
+		// for two digits, so ~180 dp is ~20% for "+105") - fully on-screen,
+		// never overlapping the big intro candy bag in the centre.
+		int popWidth = (int) (180 * density);
+		int popHeight = (int) (120 * density);
 		final PopupView pop = new PopupView(activity, amount);
 		FrameLayout.LayoutParams popParams = new FrameLayout.LayoutParams(popWidth, popHeight);
-		// Right side of the board, ~44% height - where the game's own +1
-		// popup consistently appears (level 8633 frames: centre ~73% width,
-		// ~44% height). The board's exact position varies by level, so this
-		// screen-relative spot is the best match.
+		// Final spot: right side of the board, ~44% height - where the
+		// game's own +1 popup consistently appears (level 8633 frames:
+		// centre ~73% width, ~44% height). The board's exact position
+		// varies by level, so this screen-relative spot is the best match.
 		popParams.gravity = Gravity.TOP | Gravity.LEFT;
 		popParams.leftMargin = (int) (0.73f * screenWidth - popWidth / 2f);
 		popParams.topMargin = (int) (0.44f * screenHeight - popHeight / 2f);
 		pop.setLayoutParams(popParams);
 		root.addView(pop);
+		// Sparkle burst at the big centre candy (the pop-out origin, ~50%
+		// width, ~44% height) - the arrow visibly emerges from it.
+		int burstSize = (int) (140 * density);
+		final SparkleBurstView burst = new SparkleBurstView(activity);
+		FrameLayout.LayoutParams burstParams = new FrameLayout.LayoutParams(burstSize, burstSize);
+		burstParams.gravity = Gravity.TOP | Gravity.LEFT;
+		burstParams.leftMargin = (int) (0.50f * screenWidth - burstSize / 2f);
+		burstParams.topMargin = (int) (0.44f * screenHeight - burstSize / 2f);
+		burst.setLayoutParams(burstParams);
+		root.addView(burst);
 		decor.addView(root);
-		// Pop in with a bounce like the game's own +1 popup, sparkles
-		// twinkle, hold while the delayed add lands (~300 ms later), fade
-		// out, remove. Total ~1.25 s.
-		pop.setScaleX(0.6f);
-		pop.setScaleY(0.6f);
+		// Pop out from the big centre candy: the arrow starts tiny at the
+		// centre (translationX pulls its centre to ~50% width) and pops to
+		// full size with an elastic overshoot while sliding to the right
+		// side - the game's own pop is an elastic scale (0.01 -> 1.0, see
+		// POPUP-APPCODE.md), and the centre origin is what the user asked
+		// for. Sparkles twinkle around the arrow, it holds, then shrinks
+		// away (the game's disappear is a shrink, not a fade). The delayed
+		// add lands ~1500 ms after the upcall, just after the popup is
+		// gone, so the counter ticks after the popup - like the game's
+		// AddExtraMoves at timeline end. Total ~1.35 s.
+		final float startOffsetX = (0.50f - 0.73f) * screenWidth;
+		pop.setTranslationX(startOffsetX);
+		pop.setScaleX(0.01f);
+		pop.setScaleY(0.01f);
 		pop.setAlpha(0f);
-		pop.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(250)
+		pop.animate().translationX(0f).scaleX(1f).scaleY(1f).alpha(1f).setDuration(350)
 				.setInterpolator(new OvershootInterpolator(2.0f)).start();
+		burst.setScaleX(0.5f);
+		burst.setScaleY(0.5f);
+		burst.setAlpha(1f);
+		burst.animate().scaleX(1.5f).scaleY(1.5f).alpha(0f).setDuration(600).start();
 		final ValueAnimator twinkle = ValueAnimator.ofFloat(0f, 1f);
 		twinkle.setDuration(500);
 		twinkle.setRepeatCount(2);
@@ -223,14 +259,14 @@ public final class GameModifiers {
 			@Override
 			public void run() {
 				twinkle.cancel();
-				pop.animate().alpha(0f).setDuration(300).withEndAction(new Runnable() {
+				pop.animate().scaleX(0.1f).scaleY(0.1f).alpha(0f).setDuration(300).withEndAction(new Runnable() {
 					@Override
 					public void run() {
 						decor.removeView(root);
 					}
 				}).start();
 			}
-		}, 950);
+		}, 1050);
 	}
 
 	private static void runOnGameThread(Activity current, Runnable runnable) {
@@ -285,14 +321,18 @@ public final class GameModifiers {
 			this.textFill.setColor(Color.WHITE);
 			this.textFill.setStyle(Paint.Style.FILL);
 			this.textFill.setTypeface(Typeface.DEFAULT_BOLD);
-			this.textFill.setTextSize(46f * scaledDensity);
+			this.textFill.setTextSize(28f * scaledDensity);
 			this.textFill.setTextAlign(Paint.Align.CENTER);
-			this.textStroke.setColor(0xFFE65100);
+			// Dark-red outline, like the game's own digit sprites (the
+			// zoomed +1 frame shows white digits with a dark-red outline,
+			// NOT orange - v1.3.2's orange outline was wrong; see
+			// POPUP-APPCODE.md).
+			this.textStroke.setColor(0xFFB71C1C);
 			this.textStroke.setStyle(Paint.Style.STROKE);
 			this.textStroke.setStrokeWidth(5f * this.density);
 			this.textStroke.setStrokeJoin(Paint.Join.ROUND);
 			this.textStroke.setTypeface(Typeface.DEFAULT_BOLD);
-			this.textStroke.setTextSize(46f * scaledDensity);
+			this.textStroke.setTextSize(28f * scaledDensity);
 			this.textStroke.setTextAlign(Paint.Align.CENTER);
 			this.sparklePink.setColor(0xFFF06292);
 			this.sparklePink.setStyle(Paint.Style.FILL);
@@ -374,6 +414,70 @@ public final class GameModifiers {
 			float baseline = this.arrowMiddle - (metrics.ascent + metrics.descent) / 2f;
 			canvas.drawText(this.label, centreX, baseline, this.textStroke);
 			canvas.drawText(this.label, centreX, baseline, this.textFill);
+		}
+	}
+
+	/**
+	 * A burst of pink/white 4-point stars, shown at the pop-out origin (the
+	 * big centre candy) while the "+105" arrow emerges from it. Scales up
+	 * and fades out over ~600 ms (driven by a ViewPropertyAnimator in
+	 * showOverlay); removed with the overlay root when the popup is gone.
+	 */
+	private static final class SparkleBurstView extends View {
+		// x, y (fractions of the view), outer size (dp), pink (1) or white (0).
+		private static final float[][] STARS = {
+			{0.50f, 0.50f, 16f, 0f},
+			{0.30f, 0.35f, 12f, 1f},
+			{0.70f, 0.35f, 12f, 0f},
+			{0.25f, 0.60f, 10f, 1f},
+			{0.75f, 0.60f, 10f, 0f},
+			{0.50f, 0.20f, 11f, 1f},
+			{0.50f, 0.80f, 11f, 0f},
+			{0.15f, 0.50f, 9f, 1f},
+			{0.85f, 0.50f, 9f, 0f},
+		};
+
+		private final Paint sparklePink = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint sparkleWhite = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Path path = new Path();
+		private final float density;
+
+		SparkleBurstView(Context context) {
+			super(context);
+			this.density = context.getResources().getDisplayMetrics().density;
+			this.sparklePink.setColor(0xFFF06292);
+			this.sparklePink.setStyle(Paint.Style.FILL);
+			this.sparkleWhite.setColor(Color.WHITE);
+			this.sparkleWhite.setStyle(Paint.Style.FILL);
+		}
+
+		@Override
+		protected void onDraw(Canvas canvas) {
+			super.onDraw(canvas);
+			float width = getWidth();
+			float height = getHeight();
+			for (int i = 0; i < STARS.length; i++) {
+				float[] star = STARS[i];
+				float centreX = star[0] * width;
+				float centreY = star[1] * height;
+				float outer = star[2] * this.density;
+				float inner = outer * 0.28f;
+				Paint paint = (star[3] == 1f) ? this.sparklePink : this.sparkleWhite;
+				this.path.reset();
+				for (int j = 0; j < 8; j++) {
+					float radius = (j % 2 == 0) ? outer : inner;
+					double angle = Math.PI * j / 4 - Math.PI / 2;
+					float x = centreX + (float) (radius * Math.cos(angle));
+					float y = centreY + (float) (radius * Math.sin(angle));
+					if (j == 0) {
+						this.path.moveTo(x, y);
+					} else {
+						this.path.lineTo(x, y);
+					}
+				}
+				this.path.close();
+				canvas.drawPath(this.path, paint);
+			}
 		}
 	}
 
