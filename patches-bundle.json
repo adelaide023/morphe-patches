@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-12T05:05:05",
-  "description": "## [1.3.0](https://github.com/adelaide023/morphe-patches/compare/v1.2.0...v1.3.0) (2026-12-12)\n\n### New Features\n\n* grant +105 moves through the game's own popup flow ([68665aa](https://github.com/adelaide023/morphe-patches/commit/68665aa8beb1e2e067665b8db74b1d6248adbe26))\n* grant +105 moves through the game's own popup flow ([589b54e](https://github.com/adelaide023/morphe-patches/commit/589b54eaa7d4522a15fc396c19d6339404109e1b))\n* grant +105 moves through the game's own popup flow ([9ccb447](https://github.com/adelaide023/morphe-patches/commit/9ccb44742bf0dc67388db488f74dd0293eca0eb5))\n* grant +105 moves through the game's own popup flow ([2018cc5](https://github.com/adelaide023/morphe-patches/commit/2018cc5fe148d519a1b371e1b78d6d1eb53f5c32))",
-  "download_url": "https://github.com/adelaide023/morphe-patches/releases/download/v1.3.0/patches-1.3.0.mpp",
+  "created_at": "2026-12-12T05:34:05",
+  "description": "## [1.3.1](https://github.com/adelaide023/morphe-patches/compare/v1.3.0...v1.3.1) (2026-12-12)\n\n### Bug Fixes\n\n* show +105 as the patch's own overlay, base first then add ([8d31338](https://github.com/adelaide023/morphe-patches/commit/8d31338fdce0fd3333aa0f832e8ed468a0d694db))\n* show +105 as the patch's own overlay, base first then add ([39752b4](https://github.com/adelaide023/morphe-patches/commit/39752b4b305402b75fc590f3f4d4fc43e6e138f3))\n* show +105 as the patch's own overlay, base first then add ([ce389a6](https://github.com/adelaide023/morphe-patches/commit/ce389a656cb7519d406b038dfcc87eddf77ab4f7))\n* show +105 as the patch's own overlay, base first then add ([9596d67](https://github.com/adelaide023/morphe-patches/commit/9596d67dbbed091e35f5e2708efd577a08eb6efb))\n* show +105 as the patch's own overlay, base first then add ([1e14dea](https://github.com/adelaide023/morphe-patches/commit/1e14deaaa36a39ed8abe4a26379b03257de65d16))\n* show +105 as the patch's own overlay, base first then add ([7e7b231](https://github.com/adelaide023/morphe-patches/commit/7e7b231bae07cc1a8e86d903ac4e86856232173c))",
+  "download_url": "https://github.com/adelaide023/morphe-patches/releases/download/v1.3.1/patches-1.3.1.mpp",
   "signature_download_url": "",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "public_key": "WljLhQts4n1RUOM63EN8/XLokyoPy6yxPgoRsT+Cfz8="
 }
