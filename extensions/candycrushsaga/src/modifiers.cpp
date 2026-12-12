@@ -131,6 +131,17 @@ struct GameProfile {
     uintptr_t displayMoves;
     uintptr_t adjustDisplay;
     uintptr_t finishDisplay;
+    // "+105" popup (Saga only; 0 for Soda): the game's own
+    // CIngameExtraMovesAnimator::PlayAnimation(int) renders the "+N" popup.
+    // See preserve/POPUP-PHASE2.md. All addresses measured from the game
+    // binaries; the 1.340/1.342 service-vtable values were re-verified
+    // (0x4e850d8 / 0x5900200).
+    uintptr_t playAnimation;
+    uintptr_t extraMovesSetupSlot;
+    uintptr_t extraMovesSetup;
+    uintptr_t hudLoadSlot;
+    uintptr_t hudLoad;
+    uintptr_t extraMovesServiceVtable;
 };
 
 #if CANDY_CRUSH_SODA
@@ -146,6 +157,7 @@ constexpr std::array<GameProfile, 2> GAME_PROFILES = {{
         OLD_UNLOCK_GETTERS.size(),
         0, 0, 0, 0,
         0x32a8d28, 0x7889b0, 0x1a95334, 0x27c04a0, 0x4dcde74, 0x4dcdeb4,
+        0, 0, 0, 0, 0, 0,
     },
     {
         86468992,
@@ -158,6 +170,7 @@ constexpr std::array<GameProfile, 2> GAME_PROFILES = {{
         NEW_UNLOCK_GETTERS.size(),
         0, 0, 0, 0,
         0x3407e9c, 0x7af8b0, 0x1b40664, 0x289f104, 0x4f5eb04, 0x4f5eb44,
+        0, 0, 0, 0, 0, 0,
     },
 }};
 #else
@@ -173,6 +186,7 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         OLD_UNLOCK_GETTERS.size(),
         0x4e26a00, 0x31bb6e0, 0x31bb758, 0x324a5ec,
         0, 0, 0, 0, 0, 0,
+        0x3737a6c, 0x4e85110, 0x3736924, 0x4e80dd8, 0x36ecd30, 0x4e850d8,
     },
     {
         85487344,
@@ -185,6 +199,7 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         NEW_UNLOCK_GETTERS.size(),
         0x4f82898, 0x3243b5c, 0x3243bd4, 0x32d1c04,
         0, 0, 0, 0, 0, 0,
+        0x37c74d4, 0x4fe1160, 0x37c638c, 0x4fdd040, 0x377d30c, 0x4fe1128,
     },
     {
         95110496,
@@ -197,6 +212,7 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         V13422_UNLOCK_GETTERS.size(),
         0x589d250, 0x3a821d0, 0x3a82248, 0x3b62408,
         0, 0, 0, 0, 0, 0,
+        0x4050b68, 0x5900238, 0x404f5b4, 0x58fc118, 0x4006838, 0x5900200,
     },
 }};
 #endif
@@ -233,6 +249,78 @@ bool segmentsMatch(uintptr_t base, const GameProfile &profile) {
     return check.matches;
 }
 
+#if !CANDY_CRUSH_SODA
+// "+105" popup (game-style, Saga only): the game's own
+// CIngameExtraMovesAnimator::PlayAnimation(int) renders the "+N" popup.
+// Our moveLimit hook only boosts the counter; the popup is triggered
+// separately by hooking the CIngameExtraMoves setup method (captures the
+// service) and CGameHud::Load (deferred trigger once the HUD exists).
+// Visual-only: ApplyMoves() is never called, so the moves are not added a
+// second time. See preserve/POPUP-PHASE2.md. All addresses measured from
+// the game binaries.
+std::atomic<void *> g_extraMovesService{nullptr};
+std::atomic<bool> g_popupShownThisLevel{false};
+// Originals, taken from the profile's expected addresses (not slot reads)
+// so a re-activation can never recurse into the hooks below.
+std::atomic<uintptr_t> g_origSetup{0};
+std::atomic<uintptr_t> g_origHudLoad{0};
+
+void *findExtraMovesAnimator(void *service) {
+    if (service == nullptr) return nullptr;
+    const uintptr_t base = activeBase.load();
+    const GameProfile *profile = activeProfile.load();
+    if (base == 0 || profile == nullptr) return nullptr;
+    // Verify it really is a CIngameExtraMoves (vtable check).
+    if (*reinterpret_cast<uintptr_t *>(service) != base + profile->extraMovesServiceVtable) return nullptr;
+    const uintptr_t begin = *reinterpret_cast<uintptr_t *>(reinterpret_cast<char *>(service) + 0x108);
+    const uintptr_t end = *reinterpret_cast<uintptr_t *>(reinterpret_cast<char *>(service) + 0x110);
+    for (uintptr_t element = begin; element + 0x30 <= end; element += 0x30) {
+        const char *path = *reinterpret_cast<const char **>(element + 0x20);
+        if (path == nullptr) continue;
+        // Resting-bonus is absent in 1.342; crash-compensation exists in all three.
+        if (std::strstr(path, "ingame_extra_moves_for_resting_bonus.xml") != nullptr
+                || std::strstr(path, "ingame_extra_moves_for_crash_compensation.xml") != nullptr) {
+            void *animator = *reinterpret_cast<void **>(element + 0x18);
+            if (animator != nullptr) return animator;
+        }
+    }
+    return nullptr;
+}
+
+bool animatorLoaded(void *animator) {
+    if (animator == nullptr) return false;
+    // [animator+0x48] loaded flag, [animator+0x30] HUD node (POPUP-PHASE2.md §3).
+    return *reinterpret_cast<uint8_t *>(reinterpret_cast<char *>(animator) + 0x48) != 0
+            && *reinterpret_cast<void **>(reinterpret_cast<char *>(animator) + 0x30) != nullptr;
+}
+
+bool tryShowPopup() {
+    void *animator = findExtraMovesAnimator(g_extraMovesService.load());
+    if (!animatorLoaded(animator)) return false;
+    const uintptr_t base = activeBase.load();
+    const GameProfile *profile = activeProfile.load();
+    if (base == 0 || profile == nullptr) return false;
+    const bool ok = reinterpret_cast<bool (*)(void *, int)>(base + profile->playAnimation)(animator, EXTRA_MOVES);
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves popup shown=%d", ok ? 1 : 0);
+    if (ok) g_popupShownThisLevel.store(true);
+    return ok;
+}
+
+void extraMovesSetupHook(void *service, void *config) {
+    // Call the original setup first so the animators are created + loaded.
+    reinterpret_cast<void (*)(void *, void *)>(g_origSetup.load())(service, config);
+    g_extraMovesService.store(service);
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "ExtraMoves service captured");
+}
+
+void hudLoadHook(void *hud) {
+    reinterpret_cast<void (*)(void *)>(g_origHudLoad.load())(hud);
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "GameHud Load fired, popupShown=%d",
+            g_popupShownThisLevel.load() ? 1 : 0);
+    if (!g_popupShownThisLevel.load()) tryShowPopup();
+}
+#endif
+
 int moveLimit(void *state) {
     const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
     const uintptr_t base = activeBase.load();
@@ -246,6 +334,13 @@ int moveLimit(void *state) {
         // via the setter — returning the original limit discards the bonus.
         reinterpret_cast<void (*)(void *, int)>(base + profile->moveLimitSetter)(state, limit + EXTRA_MOVES);
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves added, amount=%d", EXTRA_MOVES);
+#if !CANDY_CRUSH_SODA
+        // New level starting: reset the popup flag and try the popup now
+        // (fires if the animator is already loaded; the HUD-Load hook retries).
+        g_popupShownThisLevel.store(false);
+        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves level start, trying popup");
+        tryShowPopup();
+#endif
         return limit + EXTRA_MOVES;
     }
     return limit;
@@ -321,6 +416,24 @@ jint activate(jint features) {
                 != base + profile->moveLimitSetter) return -1;
         changes[changeCount++] = {base + profile->moveLimitSlot, base + profile->moveLimitGetter,
                 reinterpret_cast<uintptr_t>(&moveLimit)};
+        // "+105" popup hooks (cosmetic): verify the slots first; on mismatch
+        // skip them with a warning — never fail the activation for the popup.
+        const uintptr_t setupCurrent = *reinterpret_cast<uintptr_t *>(base + profile->extraMovesSetupSlot);
+        const uintptr_t hudCurrent = *reinterpret_cast<uintptr_t *>(base + profile->hudLoadSlot);
+        if ((setupCurrent == base + profile->extraMovesSetup
+                    || setupCurrent == reinterpret_cast<uintptr_t>(&extraMovesSetupHook))
+                && (hudCurrent == base + profile->hudLoad
+                    || hudCurrent == reinterpret_cast<uintptr_t>(&hudLoadHook))) {
+            g_origSetup.store(base + profile->extraMovesSetup);
+            g_origHudLoad.store(base + profile->hudLoad);
+            changes[changeCount++] = {base + profile->extraMovesSetupSlot, base + profile->extraMovesSetup,
+                    reinterpret_cast<uintptr_t>(&extraMovesSetupHook)};
+            changes[changeCount++] = {base + profile->hudLoadSlot, base + profile->hudLoad,
+                    reinterpret_cast<uintptr_t>(&hudLoadHook)};
+        } else {
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                    "Extra moves popup hooks skipped: slot mismatch");
+        }
 #endif
     }
     const long pageSize = sysconf(_SC_PAGESIZE);
