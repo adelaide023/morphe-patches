@@ -30,10 +30,12 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <memory>
 #include <limits>
+#include <thread>
 
 namespace {
 
@@ -131,25 +133,6 @@ struct GameProfile {
     uintptr_t displayMoves;
     uintptr_t adjustDisplay;
     uintptr_t finishDisplay;
-    // "+105" popup (Saga only; 0 for Soda): the game's own
-    // CIngameExtraMovesAnimator::PlayAnimation(int) renders the "+N" popup.
-    // See preserve/POPUP-PHASE2.md. All addresses measured from the game
-    // binaries; the 1.340/1.342 service-vtable values were re-verified
-    // (0x4e850d8 / 0x5900200).
-    uintptr_t playAnimation;
-    uintptr_t extraMovesSetupSlot;
-    uintptr_t extraMovesSetup;
-    uintptr_t hudLoadSlot;
-    uintptr_t hudLoad;
-    uintptr_t extraMovesServiceVtable;
-    // Grant flow (Saga only; 0 for Soda): drive the game's own grant —
-    // PlayAnimation(animator, 105) + fabricated [service+storedOffset] +
-    // ApplyMoves(service). See preserve/POPUP-GRANTFLOW.md. All addresses
-    // measured from the game binaries.
-    uintptr_t applyMoves;
-    uintptr_t extraMovesObserverSlot;
-    uintptr_t extraMovesObserver;
-    uintptr_t storedMovesDataOffset;
 };
 
 #if CANDY_CRUSH_SODA
@@ -165,7 +148,6 @@ constexpr std::array<GameProfile, 2> GAME_PROFILES = {{
         OLD_UNLOCK_GETTERS.size(),
         0, 0, 0, 0,
         0x32a8d28, 0x7889b0, 0x1a95334, 0x27c04a0, 0x4dcde74, 0x4dcdeb4,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     },
     {
         86468992,
@@ -178,7 +160,6 @@ constexpr std::array<GameProfile, 2> GAME_PROFILES = {{
         NEW_UNLOCK_GETTERS.size(),
         0, 0, 0, 0,
         0x3407e9c, 0x7af8b0, 0x1b40664, 0x289f104, 0x4f5eb04, 0x4f5eb44,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     },
 }};
 #else
@@ -194,8 +175,6 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         OLD_UNLOCK_GETTERS.size(),
         0x4e26a00, 0x31bb6e0, 0x31bb758, 0x324a5ec,
         0, 0, 0, 0, 0, 0,
-        0x3737a6c, 0x4e85110, 0x3736924, 0x4e80dd8, 0x36ecd30, 0x4e850d8,
-        0x3736450, 0x4e85100, 0x3736110, 0x128,
     },
     {
         85487344,
@@ -208,8 +187,6 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         NEW_UNLOCK_GETTERS.size(),
         0x4f82898, 0x3243b5c, 0x3243bd4, 0x32d1c04,
         0, 0, 0, 0, 0, 0,
-        0x37c74d4, 0x4fe1160, 0x37c638c, 0x4fdd040, 0x377d30c, 0x4fe1128,
-        0x37c5eb8, 0x4fe1150, 0x37c5b78, 0x128,
     },
     {
         95110496,
@@ -222,8 +199,6 @@ constexpr std::array<GameProfile, 3> GAME_PROFILES = {{
         V13422_UNLOCK_GETTERS.size(),
         0x589d250, 0x3a821d0, 0x3a82248, 0x3b62408,
         0, 0, 0, 0, 0, 0,
-        0x4050b68, 0x5900238, 0x404f5b4, 0x58fc118, 0x4006838, 0x5900200,
-        0x404f0e0, 0x5900228, 0x404edc4, 0x140,
     },
 }};
 #endif
@@ -261,161 +236,84 @@ bool segmentsMatch(uintptr_t base, const GameProfile &profile) {
 }
 
 #if !CANDY_CRUSH_SODA
-// "+105" grant flow (game-style, Saga only): the game's own grant —
-// PlayAnimation(animator, 105) shows the "+105" popup, then ApplyMoves()
-// adds 105 to the counter (base -> popup -> base+105), exactly like the
-// game's own +1 popup adds to the current moves. The service is captured
-// by hooking the CIngameExtraMoves setup method and, primarily, the
-// observer (vtable[5]) — the observer fires on the first real grant, and
-// its `this` IS the service. The grant fires from CGameHud::Load (after
-// the original Load returns). moveLimit returns the ORIGINAL limit when
-// the grant path is available, else limit+105 as fallback so the bonus
-// is never lost. See preserve/POPUP-GRANTFLOW.md. All addresses measured
-// from the game binaries.
-std::atomic<void *> g_extraMovesService{nullptr};
-// Grant-flow state: the GameState pointer is the level identity.
+// Patch-drawn "+105" overlay (Saga only). The game's own ExtraMoves popup
+// is tied to its online grant system, so it can never fire reliably — the
+// v1.3.0 grant flow (setup/HUD-Load/observer hooks + ApplyMoves) produced
+// NO popup in 3 levels (8620/8621/8622) and is removed entirely. The patch
+// draws its own overlay instead: a JNI upcall to
+// GameModifiers.showExtraMovesPopup(int), which posts a game-style "+105"
+// burst to the UI thread — no game hooks, so it shows every level, offline
+// and online. The moves are added with a delayed setter write (~1200 ms
+// later), so the sequence is base -> overlay -> base+105, exactly what the
+// user asked for. Whether a later setter write updates the DISPLAYED
+// counter is the open question for the in-game test: v1.0.0 evidence shows
+// the display reads the tracker's cached limit (a setter-only write at init
+// never showed), but the tracker may clobber the GameState field only once
+// at init, in which case a later write DOES update the display. If the test
+// shows the counter does NOT rise, revert to returning limit+105 at init
+// (overlay still every time) — the bonus must never be lost.
+// JNI bridge, saved once in the JNI activate() wrapper (which has a
+// JNIEnv*). FindClass/GlobalRef must happen there — from the game thread
+// the class-loader context is wrong, so only the global ref + method ID
+// saved during activate() are used from moveLimit.
+std::atomic<JavaVM *> g_javaVm{nullptr};
+std::atomic<jclass> g_modifiersClass{nullptr};
+std::atomic<jmethodID> g_showPopupMethod{nullptr};
+// Overlay state: the GameState pointer is the level identity.
 std::atomic<void *> g_lastGameState{nullptr};
-std::atomic<bool> g_grantedThisLevel{false};
-std::atomic<bool> g_grantPending{false};
-// Originals, taken from the profile's expected addresses (not slot reads)
-// so a re-activation can never recurse into the hooks below.
-std::atomic<uintptr_t> g_origSetup{0};
-std::atomic<uintptr_t> g_origHudLoad{0};
-std::atomic<uintptr_t> g_origObserver{0};
-// Fabricated moves-data (0x30 bytes) for the grant: a copy of a real config
-// element with amount -> 105 and both publish flags -> 1. Lives in our .so
-// memory; [service+storedOffset] points at it only during ApplyMoves.
-alignas(8) uint8_t g_fabricated[0x30];
+std::atomic<bool> g_overlayShownThisLevel{false};
 
-bool animatorLoaded(void *animator) {
-    if (animator == nullptr) return false;
-    // [animator+0x48] loaded flag, [animator+0x30] HUD node (POPUP-PHASE2.md §3).
-    return *reinterpret_cast<uint8_t *>(reinterpret_cast<char *>(animator) + 0x48) != 0
-            && *reinterpret_cast<void **>(reinterpret_cast<char *>(animator) + 0x30) != nullptr;
-}
-
-// Scan the moves-data vector ([service+0x108, +0x110)) for the config
-// element whose scene XML is the resting-bonus one (first choice) or the
-// crash-compensation one (fallback; 1.342 has no resting-bonus element),
-// and return its animator from [element+0x18]. Returns true only if the
-// animator is loaded — the grant path is available only then. The element
-// pointer is needed to build the fabricated moves-data for ApplyMoves.
-bool findGrantElement(void *service, void **elementOut, void **animatorOut) {
-    if (service == nullptr) return false;
-    const uintptr_t base = activeBase.load();
-    const GameProfile *profile = activeProfile.load();
-    if (base == 0 || profile == nullptr) return false;
-    // Verify it really is a CIngameExtraMoves (vtable check).
-    if (*reinterpret_cast<uintptr_t *>(service) != base + profile->extraMovesServiceVtable) return false;
-    const uintptr_t begin = *reinterpret_cast<uintptr_t *>(reinterpret_cast<char *>(service) + 0x108);
-    const uintptr_t end = *reinterpret_cast<uintptr_t *>(reinterpret_cast<char *>(service) + 0x110);
-    for (uintptr_t element = begin; element + 0x30 <= end; element += 0x30) {
-        const char *path = *reinterpret_cast<const char **>(element + 0x20);
-        if (path == nullptr) continue;
-        if (std::strstr(path, "ingame_extra_moves_for_resting_bonus.xml") != nullptr
-                || std::strstr(path, "ingame_extra_moves_for_crash_compensation.xml") != nullptr) {
-            void *animator = *reinterpret_cast<void **>(element + 0x18);
-            if (animator != nullptr && animatorLoaded(animator)) {
-                *elementOut = reinterpret_cast<void *>(element);
-                *animatorOut = animator;
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-// Fires the game's own grant at HUD-Load time: PlayAnimation(animator, 105)
-// shows the +105 popup, then ApplyMoves adds 105 to the counter
-// (base -> popup -> base+105). Preconditions are re-verified here; on any
-// precondition failure nothing happens (moveLimit already returned limit+105
-// in that case, so the bonus is safe). Once the preconditions pass, the
-// grant is committed: granted is marked BEFORE ApplyMoves so a re-entrant
-// HUD-Load cannot double-grant, and ApplyMoves runs even if the popup
-// itself returns false (the bonus must never be lost over a cosmetic
-// popup failure).
-bool fireGrant() {
-    const uintptr_t base = activeBase.load();
-    const GameProfile *profile = activeProfile.load();
-    if (base == 0 || profile == nullptr) return false;
-    void *service = g_extraMovesService.load();
-    if (service == nullptr) return false;
-    void *element = nullptr;
-    void *animator = nullptr;
-    if (!findGrantElement(service, &element, &animator)) return false;
-    // GameState must be available BEFORE the popup: if ApplyMoves cannot
-    // add, the popup must not show either.
-    void *provider = *reinterpret_cast<void **>(reinterpret_cast<char *>(service) + 0x30);
-    if (provider == nullptr) return false;
-    const uintptr_t providerVtable = *reinterpret_cast<uintptr_t *>(provider);
-    void *gameState = reinterpret_cast<void *(*)(void *)>(
-            *reinterpret_cast<uintptr_t *>(providerVtable + 0x28))(provider);
-    if (gameState == nullptr) {
-        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "Extra moves grant skipped: GameState null");
+// Shows the patch's own "+105" overlay via
+// GameModifiers.showExtraMovesPopup. Attaches the calling (game) thread to
+// the JVM if needed; a thread that was already attached is left attached.
+// Returns false on any failure (caller falls back to the baked-in boost).
+bool showOverlayPopup() {
+    JavaVM *vm = g_javaVm.load();
+    jclass clazz = g_modifiersClass.load();
+    jmethodID method = g_showPopupMethod.load();
+    if (vm == nullptr || clazz == nullptr || method == nullptr) {
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "Extra moves overlay skipped: JNI bridge not ready");
         return false;
     }
-    const bool popupOk = reinterpret_cast<bool (*)(void *, int)>(base + profile->playAnimation)(animator, EXTRA_MOVES);
-    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves popup shown=%d", popupOk ? 1 : 0);
-    if (!popupOk) {
-        __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
-                "Extra moves popup failed; applying grant without popup");
-    }
-    // Commit before ApplyMoves so a re-entrant call cannot double-grant.
-    g_grantedThisLevel.store(true);
-    g_grantPending.store(false);
-    // Fabricated moves-data: copy the real config element, change only
-    // amount -> 105 and both publish flags -> 1. The data-object pointer
-    // (+0x00) stays the real one (ApplyMoves calls its slot 5). Both flags
-    // must be 1: if both are 0 ApplyMoves publishes nothing and the counter
-    // does not move (POPUP-GRANTFLOW.md §6.2).
-    std::memcpy(g_fabricated, element, 0x30);
-    *reinterpret_cast<int32_t *>(g_fabricated + 0x28) = EXTRA_MOVES;
-    g_fabricated[0x2c] = 1;
-    g_fabricated[0x2d] = 1;
-    uintptr_t *storedSlot = reinterpret_cast<uintptr_t *>(
-            reinterpret_cast<char *>(service) + profile->storedMovesDataOffset);
-    const uintptr_t saved = *storedSlot;
-    *storedSlot = reinterpret_cast<uintptr_t>(g_fabricated);
-    reinterpret_cast<void (*)(void *)>(base + profile->applyMoves)(service);
-    *storedSlot = saved;
-    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves grant applied, amount=%d", EXTRA_MOVES);
-    return true;
-}
-
-int extraMovesObserverHook(void *service, int w1, void *a2, void *a3, void *a4, void *a5, void *a6, void *a7) {
-    // The observer fires on the first real grant (the +1 popup the user
-    // already sees mid-level); its `this` IS the service. Capture it so the
-    // grant flow works from the next level on. The setup hook alone misses
-    // (Setup runs before activate()); the observer is the primary capture.
-    // (The observer reads x0 (this), w1 and x2; the remaining args are
-    // forwarded untouched.)
-    if (service != nullptr) {
-        void *previous = g_extraMovesService.load();
-        if (previous != service) {
-            g_extraMovesService.store(service);
-            __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
-                    "ExtraMoves service captured (observer)");
+    JNIEnv *env = nullptr;
+    const jint getEnvResult = vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6);
+    bool attachedHere = false;
+    if (getEnvResult == JNI_EDETACHED) {
+        if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK || env == nullptr) {
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "Extra moves overlay skipped: attach failed");
+            return false;
         }
+        attachedHere = true;
+    } else if (getEnvResult != JNI_OK) {
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "Extra moves overlay skipped: GetEnv failed");
+        return false;
     }
-    return reinterpret_cast<int (*)(void *, int, void *, void *, void *, void *, void *, void *)>(
-            g_origObserver.load())(service, w1, a2, a3, a4, a5, a6, a7);
+    env->CallStaticVoidMethod(clazz, method, EXTRA_MOVES);
+    bool ok = true;
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "Extra moves overlay skipped: Java exception");
+        ok = false;
+    }
+    if (attachedHere) vm->DetachCurrentThread();
+    if (ok) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves overlay shown");
+    return ok;
 }
 
-void extraMovesSetupHook(void *service, void *config) {
-    // Call the original setup first so the animators are created + loaded.
-    reinterpret_cast<void (*)(void *, void *)>(g_origSetup.load())(service, config);
-    g_extraMovesService.store(service);
-    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "ExtraMoves service captured");
-}
-
-void hudLoadHook(void *hud) {
-    reinterpret_cast<void (*)(void *)>(g_origHudLoad.load())(hud);
-    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "GameHud Load fired, grantPending=%d granted=%d",
-            g_grantPending.load() ? 1 : 0, g_grantedThisLevel.load() ? 1 : 0);
-    if (!g_grantPending.load() || g_grantedThisLevel.load()) return;
-    fireGrant();
+// Runs on a detached thread: waits ~1200 ms (the overlay is on screen by
+// then), then writes base+105 through the setter so the counter rises after
+// the overlay appears. Skips the write if a new level has started (new
+// GameState pointer) — the recorded pointer would be stale. A level cannot
+// be torn down within 1200 ms of init in practice (the intro alone takes
+// longer), so the pointer is alive when this runs.
+void delayedAddMoves(void *state, int baseLimit, uintptr_t setter) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+    if (state != g_lastGameState.load()) return;
+    reinterpret_cast<void (*)(void *, int)>(setter)(state, baseLimit + EXTRA_MOVES);
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves delayed add, amount=%d", EXTRA_MOVES);
 }
 #endif
+
 
 int moveLimit(void *state) {
     const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
@@ -429,24 +327,36 @@ int moveLimit(void *state) {
         // New level? The GameState pointer is the level identity.
         if (state != g_lastGameState.load()) {
             g_lastGameState.store(state);
-            g_grantedThisLevel.store(false);
-            g_grantPending.store(false);
+            g_overlayShownThisLevel.store(false);
         }
-        // Grant path available: return the ORIGINAL limit — the grant adds
-        // 105 at HUD-Load (base -> popup -> base+105). Otherwise fall back
-        // to the baked-in boost so the bonus is never lost (first level
-        // after a fresh patch, before any real grant captures the service).
-        if (!g_grantedThisLevel.load()) {
-            void *element = nullptr;
-            void *animator = nullptr;
-            if (findGrantElement(g_extraMovesService.load(), &element, &animator)) {
-                g_grantPending.store(true);
+        // Overlay path (once per level): return the ORIGINAL limit so the
+        // counter shows base first, show the patch's own "+105" overlay,
+        // and add 105 with a delayed setter write (~1200 ms later) so the
+        // counter rises to base+105 after the overlay appears.
+        if (!g_overlayShownThisLevel.load()) {
+            if (showOverlayPopup()) {
+                const uintptr_t setter = base + profile->moveLimitSetter;
+                try {
+                    std::thread(delayedAddMoves, state, limit, setter).detach();
+                } catch (...) {
+                    // Thread spawn failed: fall through to the baked-in
+                    // boost below (bonus never lost; the overlay is already
+                    // showing, so the counter just starts at base+105).
+                    __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                            "Extra moves delayed add thread failed; using baked-in boost");
+                    reinterpret_cast<void (*)(void *, int)>(setter)(state, limit + EXTRA_MOVES);
+                    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves added, amount=%d", EXTRA_MOVES);
+                    return limit + EXTRA_MOVES;
+                }
+                g_overlayShownThisLevel.store(true);
                 __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
-                        "Extra moves grant pending, base limit=%d", limit);
+                        "Extra moves overlay triggered, base limit=%d", limit);
                 return limit;
             }
+            // Upcall failed: fall through to the baked-in boost below.
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                    "Extra moves overlay failed; using baked-in boost");
         }
-        g_grantPending.store(false);
 #endif
         // The tracker stores this function's return value (w0) as the move
         // limit, so the boosted value must be RETURNED as well as written
@@ -528,32 +438,6 @@ jint activate(jint features) {
                 != base + profile->moveLimitSetter) return -1;
         changes[changeCount++] = {base + profile->moveLimitSlot, base + profile->moveLimitGetter,
                 reinterpret_cast<uintptr_t>(&moveLimit)};
-        // Grant-flow hooks (setup capture, observer capture, HUD-Load grant
-        // site): verify the slots first; on mismatch skip them with a
-        // warning — never fail the activation for the grant. moveLimit's
-        // baked-in fallback keeps the bonus working without them.
-        const uintptr_t setupCurrent = *reinterpret_cast<uintptr_t *>(base + profile->extraMovesSetupSlot);
-        const uintptr_t hudCurrent = *reinterpret_cast<uintptr_t *>(base + profile->hudLoadSlot);
-        const uintptr_t observerCurrent = *reinterpret_cast<uintptr_t *>(base + profile->extraMovesObserverSlot);
-        if ((setupCurrent == base + profile->extraMovesSetup
-                    || setupCurrent == reinterpret_cast<uintptr_t>(&extraMovesSetupHook))
-                && (hudCurrent == base + profile->hudLoad
-                    || hudCurrent == reinterpret_cast<uintptr_t>(&hudLoadHook))
-                && (observerCurrent == base + profile->extraMovesObserver
-                    || observerCurrent == reinterpret_cast<uintptr_t>(&extraMovesObserverHook))) {
-            g_origSetup.store(base + profile->extraMovesSetup);
-            g_origHudLoad.store(base + profile->hudLoad);
-            g_origObserver.store(base + profile->extraMovesObserver);
-            changes[changeCount++] = {base + profile->extraMovesSetupSlot, base + profile->extraMovesSetup,
-                    reinterpret_cast<uintptr_t>(&extraMovesSetupHook)};
-            changes[changeCount++] = {base + profile->hudLoadSlot, base + profile->hudLoad,
-                    reinterpret_cast<uintptr_t>(&hudLoadHook)};
-            changes[changeCount++] = {base + profile->extraMovesObserverSlot, base + profile->extraMovesObserver,
-                    reinterpret_cast<uintptr_t>(&extraMovesObserverHook)};
-        } else {
-            __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
-                    "Extra moves grant hooks skipped: slot mismatch");
-        }
 #endif
     }
     const long pageSize = sysconf(_SC_PAGESIZE);
@@ -596,6 +480,36 @@ jint activate(jint features) {
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_app_hxreborn_extension_candycrushsaga_modifiers_GameModifiers_activate(JNIEnv *, jclass, jint features) {
+Java_app_hxreborn_extension_candycrushsaga_modifiers_GameModifiers_activate(JNIEnv *env, jclass, jint features) {
+#if !CANDY_CRUSH_SODA
+    // Save the JNI bridge for the overlay upcall (once): the JavaVM, a global
+    // ref to GameModifiers, and the static showExtraMovesPopup method ID.
+    // FindClass/GlobalRef must happen here, on this JNI call — from the game
+    // thread the class-loader context is wrong. Retried on the next
+    // activate() attempt if it fails (g_javaVm stays null).
+    if (g_javaVm.load() == nullptr && env != nullptr) {
+        JavaVM *vm = nullptr;
+        if (env->GetJavaVM(&vm) == JNI_OK && vm != nullptr) {
+            jclass local = env->FindClass("app/hxreborn/extension/candycrushsaga/modifiers/GameModifiers");
+            if (local != nullptr) {
+                jobject global = env->NewGlobalRef(local);
+                env->DeleteLocalRef(local);
+                jmethodID method = nullptr;
+                if (global != nullptr) {
+                    method = env->GetStaticMethodID(
+                            reinterpret_cast<jclass>(global), "showExtraMovesPopup", "(I)V");
+                }
+                if (global != nullptr && method != nullptr) {
+                    g_modifiersClass.store(reinterpret_cast<jclass>(global));
+                    g_showPopupMethod.store(method);
+                    g_javaVm.store(vm);
+                } else if (global != nullptr) {
+                    env->DeleteGlobalRef(global);
+                }
+            }
+            if (env->ExceptionCheck()) env->ExceptionClear();
+        }
+    }
+#endif
     return activate(features);
 }
