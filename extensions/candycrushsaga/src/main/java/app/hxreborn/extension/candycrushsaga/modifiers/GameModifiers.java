@@ -20,16 +20,25 @@
  */
 package app.hxreborn.extension.candycrushsaga.modifiers;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -55,6 +64,24 @@ public final class GameModifiers {
 	private static final int ACTIVATION_ROLLED_BACK = -3;
 
 	private static final GameModifiers INSTANCE = new GameModifiers();
+
+	private static final String DIAG_LOG_NAME = "hxCandyCrush.log";
+
+	private static final String DIAG_LOG_MIME_TYPE = "text/plain";
+
+	private static final int DIAG_LOG_MAX_LINES = 50000;
+
+	private static final long DIAG_LOG_FLUSH_INTERVAL_MS = 500;
+
+	private static final StringBuilder DIAG_LOG_BUFFER = new StringBuilder();
+
+	private static Uri diagLogUri;
+
+	private static int diagLogLines;
+
+	private static long diagLogLastFlushMs;
+
+	private static boolean diagLogHeaderWritten;
 
 	private final int features;
 
@@ -132,6 +159,57 @@ public final class GameModifiers {
 				showOverlay(activity, amount);
 			}
 		});
+	}
+
+
+
+	/**
+	 * Appends one diagnostic log line to the Downloads copy of the
+	 * diagnostic log (v1.4.2). The game's manifest declares NO storage
+	 * permission and targets API 37, so the native code cannot fopen()
+	 * Downloads directly (scoped storage: EACCES); the log is written
+	 * here instead, via MediaStore, which needs no permission for the
+	 * app's own files (API 29+). Lines accumulate in a buffer (capped
+	 * at 50,000) and the file is rewritten at most once per 500 ms, so
+	 * a burst of map lookups does not stall the game thread on binder
+	 * I/O. Called from native code via a JNI upcall (same bridge as
+	 * showExtraMovesPopup). Returns true when the line is buffered
+	 * (and the file was flushed or is due to flush); false when
+	 * Downloads is unavailable (no Activity, pre-Q device, MediaStore
+	 * failure) - the native side then falls back to the app's own
+	 * files dir.
+	 *
+	 * @param line the timestamped diagnostic line (without newline)
+	 * @return true when the line is buffered for Downloads
+	 */
+	public static synchronized boolean appendDiagLog(String line) {
+		if (line == null) {
+			return false;
+		}
+		if (diagLogLines >= DIAG_LOG_MAX_LINES) {
+			return true;
+		}
+		Activity current = INSTANCE.activity.get();
+		if (current == null || current.isFinishing() || current.isDestroyed()) {
+			return false;
+		}
+		if (!diagLogHeaderWritten) {
+			DIAG_LOG_BUFFER.append("=== hxCandyCrush diagnostic log ===\n");
+			DIAG_LOG_BUFFER.append("=== file: Downloads/hxCandyCrush.log (MediaStore) ===\n");
+			DIAG_LOG_BUFFER.append("=== tag: hxCandyCrush (logcat) ===\n");
+			diagLogHeaderWritten = true;
+		}
+		DIAG_LOG_BUFFER.append(line).append('\n');
+		diagLogLines++;
+		long now = System.currentTimeMillis();
+		if (diagLogLastFlushMs == 0 || now - diagLogLastFlushMs >= DIAG_LOG_FLUSH_INTERVAL_MS) {
+			if (flushDiagLog(current)) {
+				diagLogLastFlushMs = now;
+			} else {
+				return false;
+			}
+		}
+		return true;
 	}
 
 
@@ -267,6 +345,45 @@ public final class GameModifiers {
 				}).start();
 			}
 		}, 1050);
+	}
+
+	/**
+	 * Rewrites the whole Downloads log file from the buffer (MediaStore
+	 * has no append mode). Re-inserts a fresh entry when the stored Uri
+	 * is gone (e.g. the user deleted the file). Returns false on any
+	 * failure; the caller then falls back to the app's own files dir.
+	 */
+	private static boolean flushDiagLog(Context context) {
+		ContentResolver resolver = context.getContentResolver();
+		if (resolver == null) {
+			return false;
+		}
+		if (diagLogUri == null) {
+			if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+				return false;
+			}
+			ContentValues values = new ContentValues();
+			values.put(MediaStore.Downloads.DISPLAY_NAME, DIAG_LOG_NAME);
+			values.put(MediaStore.Downloads.MIME_TYPE, DIAG_LOG_MIME_TYPE);
+			values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+			diagLogUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+			if (diagLogUri == null) {
+				return false;
+			}
+		}
+		try (OutputStream out = resolver.openOutputStream(diagLogUri, "wt")) {
+			if (out == null) {
+				diagLogUri = null;
+				return false;
+			}
+			out.write(DIAG_LOG_BUFFER.toString().getBytes(StandardCharsets.UTF_8));
+			out.flush();
+			return true;
+		} catch (IOException | SecurityException | IllegalArgumentException ex) {
+			Log.w(Boosters.LOG_TAG, "Diagnostic log Downloads write failed");
+			diagLogUri = null;
+			return false;
+		}
 	}
 
 	private static void runOnGameThread(Activity current, Runnable runnable) {

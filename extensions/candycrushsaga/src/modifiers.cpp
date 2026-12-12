@@ -269,19 +269,27 @@ bool unlocked(const void *, const void *) {
 
 #if !CANDY_CRUSH_SODA
 // ---------------------------------------------------------------------------
-// DIAGNOSTIC build (v1.4.1): LOG-ONLY hooks for the two blocked features
+// DIAGNOSTIC build (v1.4.2): LOG-ONLY hooks for the two blocked features
 // (Unlock All Levels + parallel boosters). NO behaviour change: every
 // wrapper calls the original, logs the result, and returns the original's
 // return value UNCHANGED — except diagUnlock, which preserves the v1.4.0
 // forced-true behaviour and logs the original return alongside it. The
 // log goes to logcat (tag hxCandyCrush) AND to a file on the phone (the
 // primary delivery channel — the user sends it with a file manager, no
-// ADB/logcat needed):
-//   /sdcard/Android/data/com.king.candycrushsaga/files/hxCandyCrush.log
-// The file is opened in APPEND mode and FLUSHED after every write, so it
-// is complete even if the game is killed or crashes. If the file cannot
-// be opened, logging falls back to logcat only (and says so once).
-// A line cap (50000) bounds the file size; the cap is logged once.
+// ADB/logcat needed). v1.4.1 wrote the file to the game's own folder
+// (/sdcard/Android/data/com.king.candycrushsaga/files/hxCandyCrush.log),
+// which the user cannot open on Android 11+ (scoped storage). v1.4.2
+// writes it to Downloads/hxCandyCrush.log instead, via MediaStore from
+// the Java side (GameModifiers.appendDiagLog): the game declares NO
+// storage permission and targets API 37, so a plain fopen() of Downloads
+// from native code would fail with EACCES — MediaStore needs no
+// permission for the app's own files (API 29+). The Java side buffers
+// lines (50,000-line cap) and rewrites the file at most once per
+// 500 ms. If Downloads is unavailable (no Activity, MediaStore failure),
+// each line falls back to the v1.4.1 app-files path (append mode,
+// flushed after every write); if that cannot be opened either, logging
+// falls back to logcat only (and says so once). Which destination is in
+// use is logged once to logcat.
 // ---------------------------------------------------------------------------
 constexpr char DIAG_LOG_PATH[] = "/sdcard/Android/data/com.king.candycrushsaga/files/hxCandyCrush.log";
 constexpr int DIAG_LOG_MAX_LINES = 50000;
@@ -290,12 +298,21 @@ std::atomic<FILE *> g_diagFile{nullptr};
 std::atomic<bool> g_diagFileFailed{false};
 std::atomic<int> g_diagLineCount{0};
 std::atomic<uint64_t> g_diagStartMs{0};
+// Diagnostic log destination: 0 = not announced yet, 1 = Downloads
+// (MediaStore), 2 = app files (fallback). Announced once to logcat.
+std::atomic<int> g_diagDest{0};
 
 uint64_t diagNowMs() {
     timespec ts = {};
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return static_cast<uint64_t>(ts.tv_sec) * 1000 + static_cast<uint64_t>(ts.tv_nsec) / 1000000;
 }
+
+// Sends one diagnostic line to the Java side (defined below, after the
+// JNI bridge globals); returns true when Java accepted the line for
+// Downloads, false when Downloads is unavailable (fallback to the
+// app-files log).
+bool diagLogToJava(const char *line);
 
 void diagLog(const char *format, ...) {
     char message[512];
@@ -304,7 +321,6 @@ void diagLog(const char *format, ...) {
     vsnprintf(message, sizeof(message), format, args);
     va_end(args);
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "DIAG %s", message);
-    if (g_diagFileFailed.load()) return;
     const int lineCount = g_diagLineCount.fetch_add(1);
     if (lineCount >= DIAG_LOG_MAX_LINES) {
         if (lineCount == DIAG_LOG_MAX_LINES) {
@@ -313,6 +329,41 @@ void diagLog(const char *format, ...) {
         }
         return;
     }
+    // Relative timestamp (session start = first diagLog call). The
+    // timestamped line is built once and sent to BOTH destinations, so
+    // the Downloads copy and the fallback copy carry identical lines.
+    uint64_t startMs = g_diagStartMs.load();
+    if (startMs == 0) {
+        const uint64_t now = diagNowMs();
+        if (!g_diagStartMs.compare_exchange_strong(startMs, now)) {
+            startMs = g_diagStartMs.load();
+        } else {
+            startMs = now;
+        }
+    }
+    const uint64_t nowMs = diagNowMs();
+    const uint64_t relMs = nowMs >= startMs ? nowMs - startMs : 0;
+    char line[600];
+    std::snprintf(line, sizeof(line), "[+%llu ms] %s",
+            static_cast<unsigned long long>(relMs), message);
+    // v1.4.2: Downloads first (Java/MediaStore); app files as fallback.
+    // Which destination is in use is announced once to logcat.
+    if (diagLogToJava(line)) {
+        int expected = 0;
+        if (g_diagDest.compare_exchange_strong(expected, 1)) {
+            __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
+                    "Diag log: Downloads (MediaStore) hxCandyCrush.log");
+        }
+        return;
+    }
+    {
+        int expected = 0;
+        if (g_diagDest.compare_exchange_strong(expected, 2)) {
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                    "Diag log: Downloads unavailable; using app files (fallback) %s", DIAG_LOG_PATH);
+        }
+    }
+    if (g_diagFileFailed.load()) return;
     std::lock_guard<std::mutex> lock(g_diagMutex);
     FILE *file = g_diagFile.load();
     if (file == nullptr) {
@@ -332,16 +383,12 @@ void diagLog(const char *format, ...) {
             return;
         }
         g_diagFile.store(file);
-        g_diagStartMs.store(diagNowMs());
         std::fprintf(file, "=== hxCandyCrush diagnostic log ===\n");
         std::fprintf(file, "=== file: %s ===\n", DIAG_LOG_PATH);
         std::fprintf(file, "=== tag: hxCandyCrush (logcat) ===\n");
         std::fflush(file);
     }
-    const uint64_t nowMs = diagNowMs();
-    const uint64_t startMs = g_diagStartMs.load();
-    const uint64_t relMs = nowMs >= startMs ? nowMs - startMs : 0;
-    std::fprintf(file, "[+%llu ms] %s\n", static_cast<unsigned long long>(relMs), message);
+    std::fprintf(file, "%s\n", line);
     std::fflush(file);
 }
 
@@ -583,9 +630,48 @@ bool segmentsMatch(uintptr_t base, const GameProfile &profile) {
 std::atomic<JavaVM *> g_javaVm{nullptr};
 std::atomic<jclass> g_modifiersClass{nullptr};
 std::atomic<jmethodID> g_showPopupMethod{nullptr};
+// v1.4.2: GameModifiers.appendDiagLog(String)Z — the Downloads log
+// upcall. Looked up in the JNI activate() wrapper alongside
+// showExtraMovesPopup; null when the Java method is absent (then the
+// diagnostic log uses the app-files fallback only).
+std::atomic<jmethodID> g_appendDiagLogMethod{nullptr};
 // Overlay state: the GameState pointer is the level identity.
 std::atomic<void *> g_lastGameState{nullptr};
 std::atomic<bool> g_overlayShownThisLevel{false};
+
+// Sends one diagnostic line to the Java side (GameModifiers.appendDiagLog),
+// which writes it to Downloads/hxCandyCrush.log via MediaStore. Returns
+// true when Java accepted the line (buffered and/or flushed to
+// Downloads); false when the bridge is not ready or Java reports
+// Downloads unavailable — the caller then falls back to the app-files
+// log. Uses the same attach pattern as showOverlayPopup.
+bool diagLogToJava(const char *line) {
+    JavaVM *vm = g_javaVm.load();
+    jclass clazz = g_modifiersClass.load();
+    jmethodID method = g_appendDiagLogMethod.load();
+    if (vm == nullptr || clazz == nullptr || method == nullptr) return false;
+    JNIEnv *env = nullptr;
+    const jint getEnvResult = vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6);
+    bool attachedHere = false;
+    if (getEnvResult == JNI_EDETACHED) {
+        if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK || env == nullptr) return false;
+        attachedHere = true;
+    } else if (getEnvResult != JNI_OK) {
+        return false;
+    }
+    jstring text = env->NewStringUTF(line);
+    bool ok = false;
+    if (text != nullptr) {
+        ok = env->CallStaticBooleanMethod(clazz, method, text) == JNI_TRUE;
+        env->DeleteLocalRef(text);
+    }
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        ok = false;
+    }
+    if (attachedHere) vm->DetachCurrentThread();
+    return ok;
+}
 
 // Shows the patch's own "+105" overlay via
 // GameModifiers.showExtraMovesPopup. Attaches the calling thread to the JVM
@@ -861,12 +947,14 @@ jint activate(jint features) {
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Extra moves enabled, amount=%d", EXTRA_MOVES);
 #if !CANDY_CRUSH_SODA
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Levels unlocked locally");
-        // DIAGNOSTIC (v1.4.1): create the log file now (header on first
+        // DIAGNOSTIC (v1.4.2): create the log file now (header on first
         // open) and record the session start, so the file exists even if
-        // the user only opens the map and taps a level.
-        diagLog("DIAGNOSTIC session start; log file %s", DIAG_LOG_PATH);
+        // the user only opens the map and taps a level. The log goes to
+        // Downloads/hxCandyCrush.log (MediaStore); if Downloads is
+        // unavailable it falls back to the app's own files dir.
+        diagLog("DIAGNOSTIC session start; log file Downloads/hxCandyCrush.log (MediaStore), fallback %s", DIAG_LOG_PATH);
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
-                "Diagnostic logging enabled; file %s", DIAG_LOG_PATH);
+                "Diagnostic logging enabled; Downloads/hxCandyCrush.log (MediaStore), fallback %s", DIAG_LOG_PATH);
 #endif
     }
     return 1;
@@ -881,7 +969,9 @@ Java_app_hxreborn_extension_candycrushsaga_modifiers_GameModifiers_activate(JNIE
     // ref to GameModifiers, and the static showExtraMovesPopup method ID.
     // FindClass/GlobalRef must happen here, on this JNI call — from the game
     // thread the class-loader context is wrong. Retried on the next
-    // activate() attempt if it fails (g_javaVm stays null).
+    // activate() attempt if it fails (g_javaVm stays null). v1.4.2 also
+    // looks up appendDiagLog (the Downloads log upcall); it is stored
+    // independently, so a missing diag method never breaks the popup.
     if (g_javaVm.load() == nullptr && env != nullptr) {
         JavaVM *vm = nullptr;
         if (env->GetJavaVM(&vm) == JNI_OK && vm != nullptr) {
@@ -889,14 +979,20 @@ Java_app_hxreborn_extension_candycrushsaga_modifiers_GameModifiers_activate(JNIE
             if (local != nullptr) {
                 jobject global = env->NewGlobalRef(local);
                 env->DeleteLocalRef(local);
-                jmethodID method = nullptr;
+                jmethodID popupMethod = nullptr;
+                jmethodID diagMethod = nullptr;
                 if (global != nullptr) {
-                    method = env->GetStaticMethodID(
+                    popupMethod = env->GetStaticMethodID(
                             reinterpret_cast<jclass>(global), "showExtraMovesPopup", "(I)V");
+                    if (env->ExceptionCheck()) env->ExceptionClear();
+                    diagMethod = env->GetStaticMethodID(
+                            reinterpret_cast<jclass>(global), "appendDiagLog", "(Ljava/lang/String;)Z");
+                    if (env->ExceptionCheck()) env->ExceptionClear();
                 }
-                if (global != nullptr && method != nullptr) {
+                if (global != nullptr && (popupMethod != nullptr || diagMethod != nullptr)) {
                     g_modifiersClass.store(reinterpret_cast<jclass>(global));
-                    g_showPopupMethod.store(method);
+                    if (popupMethod != nullptr) g_showPopupMethod.store(popupMethod);
+                    if (diagMethod != nullptr) g_appendDiagLogMethod.store(diagMethod);
                     g_javaVm.store(vm);
                 } else if (global != nullptr) {
                     env->DeleteGlobalRef(global);
