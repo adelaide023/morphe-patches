@@ -1,3 +1,9 @@
+## [1.4.2](https://github.com/adelaide023/morphe-patches/compare/v1.4.1...v1.4.2) (2026-12-12)
+
+### Bug Fixes
+
+* save diagnostic log to Downloads via MediaStore ([8e99ea4](https://github.com/adelaide023/morphe-patches/commit/8e99ea48c0fa0a20599fca86aabb8732d4c929f3))
+
 ## [1.4.1](https://github.com/adelaide023/morphe-patches/compare/v1.4.0...v1.4.1) (2026-12-12)
 
 ### Bug Fixes
