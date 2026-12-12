@@ -1,3 +1,15 @@
+## [1.3.2](https://github.com/adelaide023/morphe-patches/compare/v1.3.1...v1.3.2) (2026-12-12)
+
+### Bug Fixes
+
+* make +105 popup animate exactly like the game's +1 popup ([048a7bf](https://github.com/adelaide023/morphe-patches/commit/048a7bfc6020f8c7e768f78ccd6a68d22ee7799e))
+* make +105 popup animate exactly like the game's +1 popup ([f512c59](https://github.com/adelaide023/morphe-patches/commit/f512c59fc64aa9e015fa7f69cdbb9bb62b72dd17))
+* make +105 popup animate exactly like the game's +1 popup ([2481dbd](https://github.com/adelaide023/morphe-patches/commit/2481dbdcad2b45a6d9ebe8c8faec3c3e5afbb6ff))
+* make +105 popup animate exactly like the game's +1 popup ([c1ac8fe](https://github.com/adelaide023/morphe-patches/commit/c1ac8feef2eb3bc7b56a469536f4d3499ca7a6e1))
+* make +105 popup animate exactly like the game's +1 popup ([73794d8](https://github.com/adelaide023/morphe-patches/commit/73794d8062a14bfdcacbdd90dc6309ded50c3d7d))
+* make +105 popup animate exactly like the game's +1 popup ([02f97b1](https://github.com/adelaide023/morphe-patches/commit/02f97b1187baefd39b94e3d2103e5e92f1d8320d))
+* make +105 popup animate exactly like the game's +1 popup ([6a2631f](https://github.com/adelaide023/morphe-patches/commit/6a2631f4164069771dae0d92872b05dab66d13bf))
+
 ## [1.3.1](https://github.com/adelaide023/morphe-patches/compare/v1.3.0...v1.3.1) (2026-12-12)
 
 ### Bug Fixes
