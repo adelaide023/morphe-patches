@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-12T02:51:58",
-  "description": "## [1.1.0](https://github.com/adelaide023/morphe-patches/compare/v1.0.1...v1.1.0) (2026-12-12)\n\n### New Features\n\n* set extra moves bonus to a fixed 105 ([db395f7](https://github.com/adelaide023/morphe-patches/commit/db395f7dacdc873443be579fa9b81654f6c439b2))\n* set extra moves bonus to a fixed 105 ([f50b299](https://github.com/adelaide023/morphe-patches/commit/f50b299a575038bdc091cf8a4c859179c5909543))\n* set extra moves bonus to a fixed 105 ([2d1d693](https://github.com/adelaide023/morphe-patches/commit/2d1d693f24fe6e3024ffc589b1b93e3d96852789))\n* set extra moves bonus to a fixed 105 ([f1f9513](https://github.com/adelaide023/morphe-patches/commit/f1f95138e2e8c4b38220013aa38565b6118c16c4))",
-  "download_url": "https://github.com/adelaide023/morphe-patches/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2026-12-12T04:23:16",
+  "description": "## [1.2.0](https://github.com/adelaide023/morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-12)\n\n### New Features\n\n* show +105 bonus as the game's own popup at level start ([7df3530](https://github.com/adelaide023/morphe-patches/commit/7df35305eb4db6e869503bce64e66c925d6dccdd))\n* show +105 bonus as the game's own popup at level start ([8076a6e](https://github.com/adelaide023/morphe-patches/commit/8076a6ea0baa8a9bf30c0df092e93602544c26ac))\n* show +105 bonus as the game's own popup at level start ([2b34413](https://github.com/adelaide023/morphe-patches/commit/2b34413114b6ff4273c8b09e33ade7537da6f64a))\n* show +105 bonus as the game's own popup at level start ([0aa3d51](https://github.com/adelaide023/morphe-patches/commit/0aa3d51237688a08ebcb711a47508437de38889d))\n* show +105 bonus as the game's own popup at level start ([8606090](https://github.com/adelaide023/morphe-patches/commit/8606090b5b72123d7ebdd86c7a5337e081daed0a))",
+  "download_url": "https://github.com/adelaide023/morphe-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
   "signature_download_url": "",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "public_key": "WljLhQts4n1RUOM63EN8/XLokyoPy6yxPgoRsT+Cfz8="
 }
