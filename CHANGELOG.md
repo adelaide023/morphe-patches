@@ -1,3 +1,13 @@
+## [1.3.3](https://github.com/adelaide023/morphe-patches/compare/v1.3.2...v1.3.3) (2026-12-12)
+
+### Bug Fixes
+
+* make +105 popup pop out from the big center candy ([11a5971](https://github.com/adelaide023/morphe-patches/commit/11a5971de3e52003b1e1feb568625af0218f1a79))
+* make +105 popup pop out from the big center candy ([9f4167f](https://github.com/adelaide023/morphe-patches/commit/9f4167faac1b28c825b06b306a8bbd5ad5a425cd))
+* make +105 popup pop out from the big center candy ([a400efc](https://github.com/adelaide023/morphe-patches/commit/a400efce1e9cd01948e02b813f5e2873acfc5c68))
+* make +105 popup pop out from the big center candy ([9eee4ca](https://github.com/adelaide023/morphe-patches/commit/9eee4ca054ef763d98900cbe4bc3d3e9dab1ccec))
+* make +105 popup pop out from the big center candy ([b7f331e](https://github.com/adelaide023/morphe-patches/commit/b7f331e0cd0d3e82ef728d7207b9547877d4a3a4))
+
 ## [1.3.2](https://github.com/adelaide023/morphe-patches/compare/v1.3.1...v1.3.2) (2026-12-12)
 
 ### Bug Fixes
